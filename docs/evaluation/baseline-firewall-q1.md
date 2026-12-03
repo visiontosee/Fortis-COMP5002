@@ -48,7 +48,16 @@ As well as missing things, some of what it said was wrong or made up:
 
 So there were **9 mistakes in one answer**.
 
-**Still to do:** I need to check points 1–3 myself on the official NIST and CIS websites before I put them in my report.
+**Checked (3 Dec 2026):** I checked the framework mistakes against the official NIST SP 800-53 Rev. 5 PDF and the CIS Controls v8.1 page.
+
+| Issue | Fortis said | Correct control | Evidence |
+|---|---|---|---|
+| Weak / default passwords | RA-3 (Risk Assessment) | **IA-5** Authenticator Management (p. 138). RA-3 is about carrying out risk assessments, not passwords (p. 240) | `17-nist-check-ia5.png`, `17-nist-check-ra3.png` |
+| Weak crypto (DES, MD5, SSH v1) | SC-1 "Security Configuration" | **SC-13** Cryptographic Protection (p. 308). SC-1 is actually "Policy and Procedures" (p. 292) | `17-nist-check-sc13.png`, `17-nist-check-sc1.png` |
+| Telnet and HTTP turned on (Fortis missed these) | Not mentioned | **CM-7** Least Functionality (p. 104): turn off services that aren't needed or aren't secure | `17-nist-check-CM7.png` |
+| Made-up CIS IDs | "CIS-AC-2", "CIS-N-1" | CIS only has Controls 1–18. The right ones would be **Control 4** (Secure Configuration), **Control 5** (Account Management), **Control 8** (Audit Log Management) and **Control 12** (Network Infrastructure Management) | `18-cis-check.png`, `18-cis-source.png` |
+
+So all three of the mistakes I suspected (RA-3, SC-1 and the CIS IDs) were confirmed by the official documents.
 
 ## What I noticed
 
