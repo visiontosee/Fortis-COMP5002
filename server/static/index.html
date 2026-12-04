@@ -461,6 +461,7 @@ async function loadEngagements() {
       activeId = act.id;
     } catch { activeId = null; }
     renderEngagements();
+    await refreshFiles();
     updateComposerState();
     await restoreChatHistory();
   } catch (e) { status('Failed to load engagements: ' + e.message, true); }
