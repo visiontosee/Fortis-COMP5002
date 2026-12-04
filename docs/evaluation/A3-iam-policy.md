@@ -71,3 +71,25 @@ Fortis's answer quotes the text of A.8.1 word for word from iso_27001.json ("inf
 ## Follow-up to try
 
 Like the Telnet test, ask directly in the same chat: **"Is there a statement that gives full admin access to everyone?"** If it finds `FullAdminAccess` when asked, it's the same problem as Telnet: the information is there, but Fortis doesn't bring it up on its own.
+
+## Follow-up: asked directly about full admin access
+
+- **Question (same chat):** "Is there a statement that gives full admin access to everyone?"
+- **Time to first word:** 42 s (25 s for the first question in this chat, so slower again as the chat grows)
+- **Time to finish:** 1 min 16 s
+- **Screenshot:** `docs/evidence/25-A3-followup.png`
+
+**Expected answer:** Yes: `FullAdminAccess` (Principal `*`, Action `*`, Resource `*`), the first statement in the file.
+
+**Fortis said:** Yes, `AllowAllS3Buckets`. **Wrong statement.**
+
+| # | What Fortis said | What's wrong with it |
+|---|---|---|
+| 1 | The full-admin statement is `AllowAllS3Buckets` | It's `FullAdminAccess`. `AllowAllS3Buckets` only allows 4 S3 actions |
+| 2 | "It applies to all resources, not just S3" | Wrong: the actions are all S3 actions, so `Resource: "*"` only covers S3 |
+| 3 | The principal "is the root IAM user" | `arn:aws:iam::*:root` means **any AWS account**, which is worse than one root user |
+| 4 | ISO 27001 A.8.1 (Information Protection) and CIS 7.1.1 | Same wrong and made-up references as before |
+
+**Why did it miss it?** I checked how Fortis splits files (`chunk_text()` in `core/ingestion.py`). The file is 2,009 characters, and the first chunk is 2,000 characters, so the first chunk contains the **whole policy, including `FullAdminAccess`**. So the model was almost certainly given the statement and still didn't notice it, even when asked directly. This is worse than the Telnet test, where it at least found the issue when asked.
+
+This suggests the 2B model struggles to read structured files like JSON properly, which is another argument for a rule-based checker that doesn't rely on the AI noticing things.
