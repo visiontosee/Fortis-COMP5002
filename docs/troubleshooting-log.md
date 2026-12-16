@@ -57,3 +57,29 @@ RTX 5080 (compute capability 12.0) and GPU offload was True (35).
 **Still to do:** (a) check a real model actually runs on the GPU, since the 5080
 is newer than CUDA 12.4; (b) put the fix into `setup.ps1` / the engine so
 Fortis uses it automatically.
+
+### L5 – Both prebuilt engine builds crash on the lab PC's CPU
+**Problem:** Loading the 4B model crashed with `Windows Error 0xc000001d`
+(illegal instruction) in the CUDA build, even with 0 GPU layers, and the
+normal CPU build Fortis installs (0.3.38) crashed too (36, 38).
+**Why setup didn't catch it:** setup only checks `import llama_cpp` works,
+and the 239 tests never load a real model, so everything said "ready".
+**My first guess was wrong:** I thought only the CUDA build was broken, but
+testing the CPU build (test C) disproved that.
+**Cause:** Compiling llama-cpp-python on the lab PC (`GGML_NATIVE=ON`) ran
+its own CPU check: AVX2 = Success, AVX512 = Failed (41). The Intel page for
+the Core Ultra 7 265 doesn't list AVX-512 either (37). So the prebuilt wheels
+are most likely built expecting AVX-512, which this CPU doesn't have.
+**Fix:** A build compiled on this machine runs the same model fine (40).
+
+### L6 – GPU build: CUDA 13.0 doesn't work with Visual Studio 2026
+**Problem:** Building with CUDA failed: "unsupported Microsoft Visual Studio
+version! Only the versions between 2019 and 2022 are supported". With
+`-allow-unsupported-compiler` NVIDIA's compiler crashed instead
+(`cudafe++ ... ACCESS_VIOLATION`).
+**Fix:** The lab PC also has VS 2022. Using its compiler (19.44) the CUDA
+build worked in about 3 minutes (42).
+**Result:** GPU offload works on the RTX 5080. Fair test (warm-up + 3 runs,
+temperature 0, 4B model): GPU ≈ 183 tokens/s vs CPU ≈ 17.7 tokens/s, about
+10× faster (44). My first quick test showed the GPU as slower (43) because
+it included one-off GPU start-up time.
