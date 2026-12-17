@@ -38,48 +38,51 @@ and `python --version` still showed 3.13.0.
 
 ### L4 – GPU build failed silently, Fortis fell back to CPU
 **Problem:** `setup.ps1` said the CUDA version of llama-cpp-python failed to
-install and fell back to CPU (31). Tests still passed (239), so it would have
-been easy to miss that the GPU wasn't being used at all.
+install and fell back to CPU (see `lab-setup-run-1.txt`). Tests still passed
+(239), so it would have been easy to miss that the GPU wasn't being used at all.
+Fortis's Model dialog also says "GPU detected but CUDA engine not installed —
+re-run setup" (32), but re-running setup can't fix this, because it fails the
+same way every time.
 **Why I couldn't see the reason:** setup runs pip with `--quiet`, which hides
 the actual error.
 **What I checked:**
 1. `pip download` from the cu124 index worked (wheel 0.3.37, ~594 MB), so the
    download itself was fine.
-2. `nvcc --version` showed the lab PC has **CUDA 13.0** (33), but the wheel is
+2. `nvcc --version` showed the lab PC has **CUDA 13.0**, but the wheel is
    built for **CUDA 12.4**.
 3. In a separate test venv (`cudatest`), `import llama_cpp` failed with
-   "Could not find module ...llama.dll (or one of its dependencies)" (34),
+   "Could not find module ...llama.dll (or one of its dependencies)" (30),
    which means it was missing the CUDA 12 DLLs.
 **Fix (tested in cudatest only):** Installed the CUDA 12 runtime as pip packages
 (`nvidia-cuda-runtime-cu12` 12.4.127 and `nvidia-cublas-cu12` 12.4.5.8) and
 added their `bin` folders to PATH. After that the import worked, it found the
-RTX 5080 (compute capability 12.0) and GPU offload was True (35).
-**Still to do:** (a) check a real model actually runs on the GPU, since the 5080
-is newer than CUDA 12.4; (b) put the fix into `setup.ps1` / the engine so
-Fortis uses it automatically.
+RTX 5080 (compute capability 12.0) and GPU offload was True (31).
+**Outcome:** This turned out to be a dead end. The import worked, but running a
+model crashed (see L5), so I didn't put this fix into Fortis.
 
 ### L5 – Both prebuilt engine builds crash on the lab PC's CPU
 **Problem:** Loading the 4B model crashed with `Windows Error 0xc000001d`
-(illegal instruction) in the CUDA build, even with 0 GPU layers, and the
-normal CPU build Fortis installs (0.3.38) crashed too (36, 38).
+(illegal instruction) in the CUDA build, even with 0 GPU layers (33a), and the
+normal CPU build Fortis installs (0.3.38) crashed too (33b).
 **Why setup didn't catch it:** setup only checks `import llama_cpp` works,
 and the 239 tests never load a real model, so everything said "ready".
 **My first guess was wrong:** I thought only the CUDA build was broken, but
-testing the CPU build (test C) disproved that.
+testing the CPU build disproved that.
 **Cause:** Compiling llama-cpp-python on the lab PC (`GGML_NATIVE=ON`) ran
-its own CPU check: AVX2 = Success, AVX512 = Failed (41). The Intel page for
-the Core Ultra 7 265 doesn't list AVX-512 either (37). So the prebuilt wheels
-are most likely built expecting AVX-512, which this CPU doesn't have.
-**Fix:** A build compiled on this machine runs the same model fine (40).
+its own CPU check: `HAS_AVX2 - Success`, `HAS_AVX512 - Failed` (see
+`build-gpu-log.txt`). Intel's spec page for the Core Ultra 7 265 doesn't list
+AVX-512 either. So the prebuilt wheels are most likely built expecting AVX-512,
+which this CPU doesn't have.
+**Fix:** A build compiled on this machine runs the same model fine (34).
 
 ### L6 – GPU build: CUDA 13.0 doesn't work with Visual Studio 2026
 **Problem:** Building with CUDA failed: "unsupported Microsoft Visual Studio
 version! Only the versions between 2019 and 2022 are supported". With
 `-allow-unsupported-compiler` NVIDIA's compiler crashed instead
-(`cudafe++ ... ACCESS_VIOLATION`).
+(`cudafe++ ... ACCESS_VIOLATION`) (see `build-gpu-log.txt`).
 **Fix:** The lab PC also has VS 2022. Using its compiler (19.44) the CUDA
-build worked in about 3 minutes (42).
+build worked in about 3 minutes (see `build-gpu-log-2.txt`).
 **Result:** GPU offload works on the RTX 5080. Fair test (warm-up + 3 runs,
 temperature 0, 4B model): GPU ≈ 183 tokens/s vs CPU ≈ 17.7 tokens/s, about
-10× faster (44). My first quick test showed the GPU as slower (43) because
-it included one-off GPU start-up time.
+10× faster (35). My first quick test showed the GPU as slower because it
+included one-off GPU start-up time, so I added a warm-up run and repeated runs.
