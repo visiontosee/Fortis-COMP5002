@@ -121,6 +121,9 @@ class Settings:
     rerank_candidate_multiplier: int = _env_int("RERANK_CANDIDATE_MULTIPLIER", "4")
     rerank_min_ram_gb: float = _env_float("RERANK_MIN_RAM_GB", "8")
     bm25_rrf_k: int = _env_int("BM25_RRF_K", "60")
+    # Stage 3: framework-aware retrieval (core/framework_router.py).
+    # Set FRAMEWORK_ROUTING=0 to switch it off for before/after testing.
+    framework_routing: bool = os.getenv("FRAMEWORK_ROUTING", "1") != "0"
 
 
 def _normalize_rag_level(value: str) -> str:

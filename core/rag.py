@@ -2,6 +2,7 @@ from typing import List, Dict
 
 from .config import settings
 from . import vectorstore
+from . import framework_router
 
 SYSTEM_PERSONA = """You are Fortis, a senior cybersecurity consultant AI. You help clients \
 with security work: reviewing documents, configurations, code, and logs; explaining \
@@ -46,22 +47,29 @@ ROLE_PRESETS: Dict[str, str] = {
     "cti": "Use MITRE ATT&CK technique IDs in TXXXX[.XXX] format where confident. Structure analysis as TTPs: tactic to technique to procedure. Hedge attribution explicitly when evidence is incomplete. Map indicators to the ATT&CK enterprise matrix. Keep campaign or actor claims grounded in the provided excerpts or well-known public reporting.",
 }
 
-
 def build_context_block(engagement_id: str, query: str) -> str:
+    # Stage 3: if the question names a framework (e.g. "OWASP Top 10"), get
+    # entries from that framework instead of the general framework search.
+    # See core/framework_router.py and test B1.
+    named = framework_router.detect_frameworks(query) if settings.framework_routing else []
+
     if settings.rag_level == "basic":
         user_hits = vectorstore.query_user_documents(engagement_id, query, settings.top_k_user_doc)
-        framework_hits = vectorstore.query_frameworks(query, settings.top_k_framework)
+        framework_hits = [] if named else vectorstore.query_frameworks(query, settings.top_k_framework)
     else:
         from .rerank import rerank
 
         user_hits = vectorstore.query_user_documents_hybrid(
             engagement_id, query, settings.top_k_user_doc, settings.rerank_candidate_multiplier
         )
-        framework_hits = vectorstore.query_frameworks_hybrid(
+        framework_hits = [] if named else vectorstore.query_frameworks_hybrid(
             query, settings.top_k_framework, settings.rerank_candidate_multiplier
         )
         user_hits = rerank(query, user_hits, settings.top_k_user_doc)
         framework_hits = rerank(query, framework_hits, settings.top_k_framework)
+
+    if named:
+        framework_hits = framework_router.named_framework_hits(query, named)
 
     parts = []
     if user_hits:
