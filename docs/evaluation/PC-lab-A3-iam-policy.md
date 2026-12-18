@@ -105,3 +105,59 @@ It actually means anyone, including other AWS accounts.
 wrong one. The 4B found it straight away so this looks like a **model size**
 problem, not a retrieval problem. References were also the best so far
 (2 of 3 relevant) but titles are still unreliable.
+
+## Extra: same test with the 2B model on the lab PC (18 Dec 2026)
+
+**Why:** in the main lab test, both the model (2B → 4B) and the hardware (CPU → GPU)
+changed, so I couldn't tell which one made the difference. Running the laptop's
+model (Qwen3.5 2B) on the lab GPU changes only the hardware.
+
+**Model:** Qwen3.5 2B (Q4_K_M), all layers on the GPU. Same file, mode and questions.
+
+### Run 1 – broke (repetition loop)
+- 2 s to first word, 11 s until it stopped.
+- Started normally (and found IAM user creation), then the "CIS Controls" reference
+  turned into a long string of `1000000…` zeros until it hit the 2048-token limit
+  (`PC-lab-A3-2B-1.png`, `PC-lab-A3-2B-2.png`).
+- Fortis gave **no warning**. `_complete()` in `engine/llama_engine.py` doesn't pass any
+  repetition setting to the model, and nothing checks for loops.
+
+### Run 2 – new engagement, completed
+- About 1 s to first word, 7 s to finish (`PC-lab-A3-2B-run2-1.png` to `-4.png`).
+
+| # | Issue | Laptop 2B | Lab 4B | Lab 2B run 2 |
+|---|---|---|---|---|
+| 1 | `FullAdminAccess` | No | Yes | **No** |
+| 2 | `AllowAllS3Buckets` | Yes | Partly | Yes |
+| 3 | `AllowLambdaInvoke` | Yes | Partly | Yes |
+| 4 | `AllowIAMUserCreation` | No | No | **Yes** |
+| 5 | `DenyMFASetup` | No | Yes | **Partly** (rated Informational) |
+| 6 | `AllowEC2FullAccess` | Yes | Yes | Yes |
+| 7 | `AllowRDSFullAccess` | Yes | Yes | Yes |
+| 8 | `AllowSecretsManagerRead` | Yes | No | Yes |
+| 9 | `AllowKMSDecrypt` | Yes | No | No |
+| 10 | `AllowCloudTrailWrite` | Yes | Yes | Yes |
+| | **Coverage** | 70% | 60% | **75%** |
+
+**References:** ISO A.8.1 (wrong topic again), "CIS Control 10: Restrict access to data"
+(CIS-10 is Malware Defenses), NIST CSF "PR.AC-1" (old CSF 1.1 ID, not in Fortis's
+CSF 2.0 data), and "OWASP Top 10 (Injection/Unrestricted Access)" with no ID.
+**0 of 4 relevant**, the same as the laptop.
+
+**Follow-up (same chat):** "Is there a statement that gives full admin access to
+everyone?" → about 1 s / 2 s. **Correct**: named `FullAdminAccess`, rated Critical,
+cited NIST AC-3 and ISO A.8.3, both real and relevant (`PC-lab-A3-2B-run2-5.png`).
+The laptop 2B got this wrong.
+
+### What this shows
+- **Model size, not hardware, is why the 4B found `FullAdminAccess` by itself.** The 2B
+  missed it on its own in both clean runs (laptop and lab), but the 4B didn't.
+- **The checklist score ranks the answers the wrong way round.** The 2B scored highest
+  (75%) by listing more statements, but missed the worst one and called blocking MFA
+  "Informational". The 4B scored lowest (60%) but put the two most serious issues at
+  the top. A weighted score would fix this.
+- **The same model varies a lot between runs** (run 1 looped, run 2 was the best
+  coverage so far, and the follow-up was right where the laptop was wrong). One run
+  per test isn't enough, which is why D1 (repeated runs) matters.
+- **Speed:** on the GPU, the 2B (7 s) and 4B (8 s) take about the same time, so there's
+  no speed reason to use the smaller model on this machine.

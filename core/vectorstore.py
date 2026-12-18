@@ -56,6 +56,13 @@ def query_frameworks(query: str, top_k: int, framework: Optional[str] = None) ->
     )
     return _flatten(result)
 
+def get_framework_entries(framework: str) -> List[Dict]:
+    """Every stored entry of one framework, unranked (used by
+    core/framework_router.py to return small frameworks in full)."""
+    result = _frameworks.get(where={"framework": framework})
+    docs = result.get("documents") or []
+    metas = result.get("metadatas") or []
+    return [{"text": d, "metadata": m, "distance": None} for d, m in zip(docs, metas)]
 
 def seed_framework_chunks(framework: str, chunks: List[Dict[str, str]], force: bool = False) -> None:
     """chunks: list of dicts with at least {"id": control_id, "text": control_text}.
