@@ -192,6 +192,65 @@ to fill gaps from memory, which is how the old and made-up lists appeared.
 - References were mostly wrong in all four answers, even when the right IDs (CIS-4, AC-6, IA-2, CIS-7, CWE-287) were in Fortis's data.
 - Speed wasn't an issue: all four answers took only seconds on the GPU.
 
+## After Stage 3 change 1: framework-aware retrieval (18 Dec)
+
+**Retrieval check** (`docs/evidence/retrieval-check-B1-after.txt`): both questions now
+get **all 10 OWASP 2025 entries**, A01–A10 in order (before: 0 for question 1, and
+only A02 for question 2).
+
+**B1 rerun, 4B** (`PC-lab-B1-4B-after-routing-1.png` to `-4.png`): 6 s to first word
+(first message after restarting Fortis, so this includes loading the model), 14 s to finish.
+
+- Now uses **OWASP Top 10:2025** and mentions all 10 categories, with descriptions
+  that match Fortis's data.
+- But only 3 entries were exactly right (A01, A04, A05). The rest had **old 2021
+  titles or 2021 positions** ("Vulnerable Components", "Identification and
+  Authentication Failures", Security Misconfiguration as A05, Insecure Design as A04)
+  and duplicate IDs (A04 and A05 each used twice).
+- **Why:** the context showed each entry's ID and description, but **not its title**.
+  `build_context_block()` only printed the framework, ID and version, so the model
+  filled in titles from memory.
+
+## After Stage 3 change 2: titles in the context (18 Dec)
+
+I changed `build_context_block()` to include each control's official title, which was
+already stored in Fortis's data. Retrieval check: each entry now shows e.g.
+"A01:2025 ... Broken Access Control: ..." (`retrieval-check-B1-after-titles.txt`).
+
+**B1 rerun, 4B** (`PC-lab-B1-4B-after-titles-1.png` to `-5.png`): I sent a warm-up
+message first so model loading wasn't included. About 1 s to first word, 11 s to
+finish. This also confirms the 6 s in the previous run was model loading.
+
+- **Every OWASP reference was correct:** A03 Software Supply Chain Failures, A02
+  Security Misconfiguration, A01 Broken Access Control, A05 Injection, A10
+  Mishandling of Exceptional Conditions, and A07 in the summary. No wrong IDs, no
+  2021 titles, no duplicates.
+- It picked 6 to "check first" and explained why (e.g. supply chain first for a new
+  app). A04, A06, A08 and A09 weren't mentioned.
+- **The answer was cut off** at the 2048-token limit, mid-sentence in the conclusion
+  ("...while A0"). This is the third answer cut off (A4 laptop, A4 lab, B1).
+
+## Results across the three runs (4B)
+
+With my original rule (written before testing): before 25%, after routing 60%,
+after titles 60%. But this rule doesn't separate **saying wrong things** from
+**not mentioning things**, so the last two runs score the same even though one had
+7 wrong IDs or titles and the other had none.
+
+So I added **precision** and **recall** after the reruns:
+- **Precision** = of the OWASP entries it mentioned, how many had the right ID and title
+- **Recall** = how many of the 10 entries it mentioned correctly
+
+| B1 run (4B) | Mentioned | Exactly right | Precision | Recall |
+|---|---|---|---|---|
+| Before (used 2021 list) | 6 | 0 | 0% | 0% |
+| After routing | 10 | 3 | 30% | 30% |
+| After routing + titles | 6 | 6 | **100%** | **60%** |
+
+**Conclusion:** routing gave the model the right list, and adding titles made it use
+the list accurately. Recall is limited partly because the question asks what to check
+*first*, and partly because the answer was cut off.
+
 ## How I scored this
 
 I wrote the expected list from `owasp_top10.json` before running the test, checked it against the official OWASP site, and scored each entry with the rule above. Every framework reference was checked against Fortis's own data in `core/frameworks/`. IDs that aren't in Fortis's data are marked "to check" until I've looked them up on the official sites.
