@@ -47,6 +47,7 @@ ROLE_PRESETS: Dict[str, str] = {
     "cti": "Use MITRE ATT&CK technique IDs in TXXXX[.XXX] format where confident. Structure analysis as TTPs: tactic to technique to procedure. Hedge attribution explicitly when evidence is incomplete. Map indicators to the ATT&CK enterprise matrix. Keep campaign or actor claims grounded in the provided excerpts or well-known public reporting.",
 }
 
+
 def build_context_block(engagement_id: str, query: str) -> str:
     # Stage 3: if the question names a framework (e.g. "OWASP Top 10"), get
     # entries from that framework instead of the general framework search.
@@ -89,7 +90,11 @@ def build_context_block(engagement_id: str, query: str) -> str:
             tag = f"{meta.get('framework')} {meta.get('control_id')}"
             version = meta.get("version")
             suffix = f" ({version})" if version else ""
-            parts.append(f"[{tag}{suffix}] {h['text']}")
+            # Stage 3: include the official title so the model doesn't have to
+            # guess it (B1: correct descriptions but old 2021 titles from memory)
+            title = meta.get("title")
+            title_part = f" {title}:" if title else ""
+            parts.append(f"[{tag}{suffix}]{title_part} {h['text']}")
 
     return "\n\n".join(parts)
 
