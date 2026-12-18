@@ -1,5 +1,10 @@
 # Test B1 (lab PC): OWASP Top 10 knowledge question
 
+**Note:** B1 was first run on the lab PC so it has no laptop result.
+
+**Still to run:** A1 and A2 reruns in new chats, D1, and the one-off checks
+(A5, B2, C1–C4, D2).
+
 ## Test details
 
 - **Date:** 18 Dec 2026
