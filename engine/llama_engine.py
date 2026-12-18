@@ -344,13 +344,23 @@ async def chat_stream(
     llm = _STATE["model"]
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue = asyncio.Queue()
+    # Stage 3: set when the chat stops reading early (e.g. a repetition loop
+    # was detected), so the model stops generating instead of running on.
+    stop = threading.Event()
 
     def run():
         try:
             stream = _complete(llm, messages, temperature, 2048, stream=True)
             in_reasoning = False
+            finish_reason = None
             for part in stream:
-                delta = part["choices"][0].get("delta", {})
+                if stop.is_set():
+                    finish_reason = "stopped"
+                    break
+                choice = part["choices"][0]
+                # "length" means the answer hit the max_tokens limit (cut off)
+                finish_reason = choice.get("finish_reason") or finish_reason
+                delta = choice.get("delta", {})
                 piece = delta.get("content") or ""
                 reasoning = delta.get("reasoning_content") or ""
                 if piece and "</think>" in piece:
@@ -359,19 +369,26 @@ async def chat_stream(
                     loop.call_soon_threadsafe(queue.put_nowait, ("t", piece))
                 elif reasoning and not in_reasoning:
                     in_reasoning = True  # suppress reasoning from the UI stream
+            loop.call_soon_threadsafe(queue.put_nowait, ("info", finish_reason))
             loop.call_soon_threadsafe(queue.put_nowait, ("done", ""))
         except Exception as e:
             loop.call_soon_threadsafe(queue.put_nowait, ("error", str(e)))
 
     threading.Thread(target=run, daemon=True).start()
-    while True:
-        kind, payload = await queue.get()
-        if kind == "t":
-            yield payload
-        elif kind == "error":
-            raise RuntimeError(payload)
-        else:
-            break
+    try:
+        while True:
+            kind, payload = await queue.get()
+            if kind == "t":
+                yield payload
+            elif kind == "info":
+                # Stage 3: tell the chat why the answer ended (see core/answer_health.py)
+                yield {"finish_reason": payload}
+            elif kind == "error":
+                raise RuntimeError(payload)
+            else:
+                break
+    finally:
+        stop.set()
 
 
 def _is_cuda_oom_error(e: Exception) -> bool:

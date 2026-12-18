@@ -5,6 +5,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from .. import rag, store
+from .. import answer_health
 from .. import report_intent as ri
 from ..config import settings
 from ..condense import condense_query
@@ -123,9 +124,27 @@ async def chat_stream_endpoint(req: ChatRequest):
 
     async def generator():
         acc = []
-        async for token in chat_stream(messages):
-            acc.append(token)
-            yield token
+        finish_reason = None
+        stopped_for_loop = False
+        stream = chat_stream(messages)
+        try:
+            async for token in stream:
+                # Stage 3 answer health check: the engine sends a small dict at
+                # the end saying why the answer stopped (e.g. "length" = cut off).
+                if isinstance(token, dict):
+                    finish_reason = token.get("finish_reason")
+                    continue
+                acc.append(token)
+                yield token
+                if answer_health.find_loop("".join(acc[-200:])):
+                    stopped_for_loop = True
+                    break
+        finally:
+            await stream.aclose()
+        note = answer_health.warning(finish_reason, stopped_for_loop)
+        if note:
+            acc.append(note)
+            yield note
         await _persist_turn(req.engagement_id, req.message, "".join(acc))
 
     return StreamingResponse(generator(), media_type="text/plain")

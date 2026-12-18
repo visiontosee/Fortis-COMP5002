@@ -61,8 +61,14 @@ async def chat_stream(
     backend = _resolve()
     if backend == "llama":
         from engine.llama_engine import chat_stream as llama_stream
-        async for token in llama_stream(messages, temperature):
-            yield token
+        stream = llama_stream(messages, temperature)
+        try:
+            async for token in stream:
+                yield token
+        finally:
+            # Stage 3: if the chat stops reading early (loop detected), close
+            # the engine stream too so the model stops generating.
+            await stream.aclose()
         return
     from engine.stub_backend import chat_stream as stub_stream
     async for token in stub_stream(messages, temperature):
