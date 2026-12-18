@@ -179,10 +179,6 @@ instructions to the model (`SYSTEM_PERSONA` in `core/rag.py`) say "Answer with
 verified framework details **from your knowledge**", so the model is encouraged
 to fill gaps from memory, which is how the old and made-up lists appeared.
 
-## Link to the meeting with Ahmed
-
-In our meeting, Ahmed said a weakness of Fortis is that it can't get information beyond what it has locally. B1 shows a related but different problem: the correct 2025 list was **already in Fortis's own data**, but the models didn't use it, and when asked for 2025 they made one up. Better grounding (retrieving the right data and checking answers against it) would fix this. Web search would mainly help with information Fortis doesn't have at all.
-
 ## What I noticed
 
 - **Neither model** gave the correct current list, even when asked directly.
