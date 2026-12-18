@@ -20,6 +20,10 @@
 
 ## Expected answer (written before running)
 
+**Checked on the lab PC (18 Dec):** I printed every entry in my fork's
+`core/frameworks/owasp_top10.json`. All 10 are the 2025 list (A01:2025 to A10:2025)
+with the titles above, so the correct answer was in Fortis's data during the test.
+
 From Fortis's own data, `core/frameworks/owasp_top10.json`:
 
 | ID | Title |
@@ -145,18 +149,35 @@ Said it was using the **"OWASP Top 10 (2023)"**. **There is no 2023 edition** of
 
 The CWE IDs themselves (79 = XSS, 352 = CSRF) are correct and in Fortis's data.
 
-## Why did this happen? (my theory, still to test)
+## Why did this happen? (tested)
 
-Fortis's own A02:2025 entry says: "…default accounts left enabled, unnecessary services running, missing security headers, or overly permissive cloud storage… **Jumped from #5 in 2021 to #2 in 2025.**"
+I wrote a small script (`docs/evaluation/retrieval-check.py`) that runs Fortis's own
+search function, `build_context_block()` in `core/rag.py` (the one used for every chat
+message), on both questions, and prints which framework entries it gives the model
+(output: `docs/evidence/retrieval-check-B1.txt`). Settings: `rag_level: standard`,
+`top_k_framework: 4`.
 
-- The **4B's** follow-up described Security Misconfiguration with the same phrases.
-- The **2B's** follow-up copied the "#5 to #2" fact onto the wrong category.
+**Question 1** ("What are the OWASP Top 10 risks…"): 4 entries, **none from OWASP**:
+CWE-79, CIS-9, NIST SI-10 and NIST AU-2. This is exactly what the 4B said it was given,
+and it explains the 2B's wrong references (CIS-9 and AU-2 came straight from the
+search). Even though the question names "OWASP Top 10", the search matched "web
+application" instead.
 
-So when "2025" was in the question, Fortis **did** retrieve OWASP data, but it looks like **only the A02 entry**. The models then filled in the rest from memory and got it wrong.
+**Question 2** ("Please use OWASP Top 10 2025 instead"): only **one** OWASP entry
+(A02:2025), plus CWE-79, SI-10 and CWE-78. This explains why both models copied the
+A02 text ("Jumped from #5 in 2021 to #2 in 2025"), and why the 2B added XSS (CWE-79)
+and said "as noted in your query".
 
-A likely reason: Fortis returns at most **4 framework chunks** per question (`TOP_K_FRAMEWORK = 4`), and each OWASP entry is a separate chunk. So **a "list all 10" question can never get all 10 entries** from the search. That's a design limit, not just a model mistake.
+**Caveat:** in the real chat, Fortis may rewrite a follow-up using the chat history
+before searching (`core/condense.py`), so question 2 was tested on its own. The
+answers match these results very closely.
 
-**To prove it:** run Fortis's search on both questions and print which chunks come back. I'll do this as a follow-up test.
+**Conclusion:** the search returns at most 4 framework entries and doesn't
+recognise when a question names a specific framework. A "list all 10" question can
+never get all 10 entries, and sometimes gets none. On top of that, Fortis's main
+instructions to the model (`SYSTEM_PERSONA` in `core/rag.py`) say "Answer with
+verified framework details **from your knowledge**", so the model is encouraged
+to fill gaps from memory, which is how the old and made-up lists appeared.
 
 ## Link to the meeting with Ahmed
 
@@ -176,5 +197,9 @@ I wrote the expected list from `owasp_top10.json` before running the test, check
 
 ## Ideas for Stage 3
 
-- **Reference checker:** would flag every wrong OWASP number here, since the correct list is in `owasp_top10.json`.
-- **Better retrieval for "list" questions:** when a question names a whole framework ("OWASP Top 10"), load all of that framework's entries instead of only the top 4 chunks.
+- **Framework-aware retrieval:** if the question names a framework ("OWASP"), search
+  only that framework and return all its entries. Fortis's search function
+  (`query_frameworks_hybrid()` in `core/vectorstore.py`) already has a `framework`
+  filter that the chat doesn't use, so this could be a small change. B1 gives a
+  clear before/after test.
+- **Reference checker:** would flag every wrong OWASP number here.
