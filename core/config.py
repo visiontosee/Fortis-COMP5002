@@ -124,6 +124,9 @@ class Settings:
     # Stage 3: framework-aware retrieval (core/framework_router.py).
     # Set FRAMEWORK_ROUTING=0 to switch it off for before/after testing.
     framework_routing: bool = os.getenv("FRAMEWORK_ROUTING", "1") != "0"
+    # Stage 3: reference checker (core/reference_checker.py).
+    # Set REFERENCE_CHECK=0 to switch it off for before/after testing.
+    reference_check: bool = os.getenv("REFERENCE_CHECK", "1") != "0"
 
 
 def _normalize_rag_level(value: str) -> str:
