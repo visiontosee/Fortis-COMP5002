@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from .. import rag, store
 from .. import answer_health
+from .. import reference_checker
 from .. import report_intent as ri
 from ..config import settings
 from ..condense import condense_query
@@ -84,8 +85,17 @@ async def chat_endpoint(req: ChatRequest):
         return {"reply": reply}
     messages = rag.build_chat_messages(req.engagement_id, req.message, req.history, role=role, retrieval_query=retrieval_query)
     reply = await chat(messages)
+    reply += _reference_section(reply)
     await _persist_turn(req.engagement_id, req.message, reply)
     return {"reply": reply}
+
+
+def _reference_section(answer: str) -> str:
+    """Stage 3: check the framework references in an answer against Fortis's
+    own data (core/reference_checker.py). Returns "" if switched off or none found."""
+    if not settings.reference_check:
+        return ""
+    return reference_checker.format_section(reference_checker.check_answer(answer))
 
 
 @router.post("/stream")
@@ -141,10 +151,15 @@ async def chat_stream_endpoint(req: ChatRequest):
                     break
         finally:
             await stream.aclose()
+        answer = "".join(acc)
         note = answer_health.warning(finish_reason, stopped_for_loop)
         if note:
             acc.append(note)
             yield note
+        refs = _reference_section(answer)
+        if refs:
+            acc.append(refs)
+            yield refs
         await _persist_turn(req.engagement_id, req.message, "".join(acc))
 
     return StreamingResponse(generator(), media_type="text/plain")

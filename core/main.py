@@ -1,7 +1,6 @@
 import logging
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
 from .frameworks import seed_all_frameworks, FRAMEWORK_NAMES
 from engine import check_model_available
@@ -13,12 +12,10 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Fortis — AI Cybersecurity Advisor", version="1.0.0")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Stage 3 security fix: removed CORS allow_origins=["*"]. It let ANY website open
+# in the user's browser read and change Fortis's data through this local server
+# (engagements, chat history, uploads). Fortis's own UI is served from this same
+# server (same origin), so it doesn't need CORS at all.
 
 app.include_router(engagements.router)
 app.include_router(upload.router)

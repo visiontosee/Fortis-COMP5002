@@ -141,10 +141,16 @@ def _inject_external_link_handler(window) -> None:
         if (!href) return;
         if (href.startsWith('http://') || href.startsWith('https://')) {
             e.preventDefault();
-            fetch('/open-external', {
+            // fixed: the route is /api/open-external (was /open-external, which
+            // doesn't exist, so links silently did nothing)
+            fetch('/api/open-external', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({url: href})
+            }).then(function(r) {
+                if (!r.ok && typeof status === 'function') {
+                    status('Link not opened: Fortis only opens trusted framework sites.');
+                }
             }).catch(function() {});
         }
     }, true);
@@ -212,13 +218,15 @@ def main() -> None:
         import webview  # pywebview
         static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "server", "static")
         icon = _get_icon_path(static_dir)
-        window = webview.create_window(
-            "Fortis — Cybersecurity Advisor",
-            app_url,
-            width=1280,
-            height=860,
-            min_size=(960, 640),
-        )
+        window_kwargs = dict(width=1280, height=860, min_size=(960, 640))
+        try:
+            # text_select=True lets users select and copy answers (pywebview
+            # disables selection by default)
+            window = webview.create_window(
+                "Fortis — Cybersecurity Advisor", app_url, text_select=True, **window_kwargs
+            )
+        except TypeError:  # older pywebview without text_select
+            window = webview.create_window("Fortis — Cybersecurity Advisor", app_url, **window_kwargs)
 
         def on_loaded():
             _inject_external_link_handler(window)

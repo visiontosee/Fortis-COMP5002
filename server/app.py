@@ -160,12 +160,46 @@ class OpenExternalRequest(BaseModel):
     url: str
 
 
+def _trusted_link_hosts() -> set:
+    """Sites Fortis may open in the system browser: the official framework sites
+    listed in Fortis's own data, plus the ATT&CK and CWE sites the reference
+    checker links to."""
+    from core import reference_checker
+    hosts = {"attack.mitre.org", "cwe.mitre.org"}
+    for entries in reference_checker.load_index().values():
+        for entry in entries.values():
+            host = urllib.parse.urlparse(entry.get("url") or "").hostname
+            if host:
+                hosts.add(host.lower())
+    return hosts
+
+
+def _is_allowed_link(url: str) -> bool:
+    """Stage 3 security fix: only trusted sites and Fortis's own report downloads.
+    Exact host names, so look-alikes such as attack.mitre.org.evil.com are refused."""
+    parsed = urllib.parse.urlparse(url)
+    try:
+        port = parsed.port
+    except ValueError:
+        return False
+    if parsed.username or parsed.password:
+        return False  # e.g. https://attack.mitre.org@evil.com
+    host = (parsed.hostname or "").lower()
+    if host in ("127.0.0.1", "localhost"):
+        return parsed.scheme == "http" and parsed.path.startswith("/report/download/")
+    return parsed.scheme == "https" and port in (None, 443) and host in _trusted_link_hosts()
+
+
 @api.post("/open-external")
 async def open_external(req: OpenExternalRequest):
     url = req.url.strip()
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
         raise HTTPException(400, "URL must be a valid http:// or https:// URL")
+    if not _is_allowed_link(url):
+        # Links in answers can come from the AI or from an uploaded document,
+        # so only trusted sites are opened (see docs/troubleshooting-log.md).
+        raise HTTPException(403, "Fortis only opens links to trusted framework sites and its own report downloads.")
     threading.Thread(target=lambda: webbrowser.open(url), daemon=True).start()
     return {"status": "opened", "url": url}
 
