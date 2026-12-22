@@ -127,6 +127,9 @@ class Settings:
     # Stage 3: reference checker (core/reference_checker.py).
     # Set REFERENCE_CHECK=0 to switch it off for before/after testing.
     reference_check: bool = os.getenv("REFERENCE_CHECK", "1") != "0"
+    # Stage 3: self-check workflow (core/self_check.py): auto-continue cut-off
+    # answers and suggest verified fixes for flagged references. SELF_CHECK=0 = off.
+    self_check: bool = os.getenv("SELF_CHECK", "1") != "0"
 
 
 def _normalize_rag_level(value: str) -> str:

@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from .. import rag, store
 from .. import answer_health
 from .. import reference_checker
+from .. import self_check
 from .. import report_intent as ri
 from ..config import settings
 from ..condense import condense_query
@@ -136,30 +137,60 @@ async def chat_stream_endpoint(req: ChatRequest):
         acc = []
         finish_reason = None
         stopped_for_loop = False
-        stream = chat_stream(messages)
-        try:
-            async for token in stream:
-                # Stage 3 answer health check: the engine sends a small dict at
-                # the end saying why the answer stopped (e.g. "length" = cut off).
-                if isinstance(token, dict):
-                    finish_reason = token.get("finish_reason")
-                    continue
-                acc.append(token)
-                yield token
-                if answer_health.find_loop("".join(acc[-200:])):
-                    stopped_for_loop = True
-                    break
-        finally:
-            await stream.aclose()
+        continuations = 0
+        current = messages
+        while True:
+            finish_reason = None
+            stream = chat_stream(current)
+            try:
+                async for token in stream:
+                    # Stage 3 answer health check: the engine sends a small dict at
+                    # the end saying why the answer stopped (e.g. "length" = cut off).
+                    if isinstance(token, dict):
+                        finish_reason = token.get("finish_reason")
+                        continue
+                    acc.append(token)
+                    yield token
+                    if answer_health.find_loop("".join(acc[-200:])):
+                        stopped_for_loop = True
+                        break
+            except RuntimeError:
+                if not continuations:
+                    raise
+                finish_reason = "length"  # continuation failed (e.g. context full): keep the warning
+                break
+            finally:
+                await stream.aclose()
+            # Stage 3 self-check: if the answer was cut off, continue it automatically
+            if (settings.self_check and finish_reason == "length" and not stopped_for_loop
+                    and continuations < self_check.MAX_CONTINUATIONS):
+                continuations += 1
+                current = self_check.continuation_messages(messages, "".join(acc))
+                continue
+            break
         answer = "".join(acc)
-        note = answer_health.warning(finish_reason, stopped_for_loop)
-        if note:
+        notes = []
+        if continuations and finish_reason != "length":
+            notes.append(self_check.CONTINUED_NOTE)
+        warning = answer_health.warning(finish_reason, stopped_for_loop)
+        if warning:
+            notes.append(warning)
+        results = reference_checker.check_answer(answer) if settings.reference_check else []
+        section = reference_checker.format_section(results)
+        if section:
+            notes.append(section)
+        for note in notes:
             acc.append(note)
             yield note
-        refs = _reference_section(answer)
-        if refs:
-            acc.append(refs)
-            yield refs
+        # Stage 3 self-check: suggest verified fixes for flagged references
+        if settings.self_check and results:
+            try:
+                fixes = await self_check.repair_references(answer, results, chat)
+            except Exception:
+                fixes = ""
+            if fixes:
+                acc.append(fixes)
+                yield fixes
         await _persist_turn(req.engagement_id, req.message, "".join(acc))
 
     return StreamingResponse(generator(), media_type="text/plain")

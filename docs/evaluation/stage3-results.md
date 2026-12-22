@@ -159,7 +159,76 @@ confidential client data.
 | `/api/open-external` with an untrusted site | Opened it | Refused (403), proven by tests |
 | Selecting text in an answer | Not possible | Possible |
 
+## 5. Self-check workflow (Innovation: autonomous check -> fix -> re-check loop)
+
+**Problem:** the answer health check and the reference checker only *flag* problems.
+A4 was cut off on every run, so findings near the end (hard-coded credentials, debug
+mode) were never reached, and answers kept using real IDs with the wrong topic, e.g.
+"(A03:2025 Injection)" for SQL injection.
+
+**Change:** `core/self_check.py` (new), wired into the streaming chat. After an answer,
+without the user asking:
+1. **Auto-continue:** if the answer was cut off, Fortis asks the model to continue from
+   where it stopped (once). The continuation keeps the question and its context but drops
+   older chat history, so it still fits in the 8,192-token context. If it is still cut off,
+   the normal warning is shown.
+2. **Reference repair:** for each reference the checker flagged, Fortis takes the sentence
+   it was used in, finds candidate entries from its own data that match that sentence, and
+   asks the model to pick one (or NONE). A pick is only shown if it was one of the offered
+   candidates, so the model can't invent a new ID. Shown as "Suggested corrections".
+
+Can be switched off with `SELF_CHECK=0`. 8 new tests (continuation, the one-continuation
+limit, dropping old history, a made-up pick being rejected, no repair call when references
+are fine).
+
+**Live test, A4 (4B, lab)** (`PC-lab-A4-after-self-check.txt`, `PC-lab-A4-after-self-check.png`):
+about 1 s to first word, 13 s in total (including the continuation and the repair call).
+
+- **Auto-continue worked:** the first answer was cut off mid-sentence in item 3 and was
+  continued automatically (the join is visible: "...In the 2021 OWASP Top * Framework
+  Reference:"). The continuation was also cut off (at item 9), so the warning was shown,
+  as designed.
+- **Coverage went up because more of the answer was reached:**
+
+| A4 (4B, lab) | Coverage (14 items) | Newly found |
+|---|---|---|
+| Before (cut off at item 7) | 7.5 / 14 = 54% | - |
+| After self-check | 9.5 / 14 = 68% | Hard-coded credentials, debug mode, session token (partly: cut off at its heading) |
+
+  Still missed: MD5, rate limiting, admin authorisation and returned password hashes
+  (the same access-control blind spot as every earlier run).
+
+- **Reference check:** 11 verified, 5 to fix, 3 not in Fortis's data.
+- **Suggested corrections** (3):
+
+| Suggestion | My verdict |
+|---|---|
+| CWE-40 -> CWE-22 (path traversal) | Correct |
+| A03:2025 -> A05:2025 Injection (SQL / command injection) | Correct |
+| A07:2025 -> A06:2025 Insecure Design (hard-coded credentials) | Questionable: A07 (Authentication Failures) actually fits hard-coded credentials better; only the answer's *title* ("Insecure Design") was wrong. The repair followed the wrong title instead of the topic |
+
+**Still not caught (known limits):**
+- A04:2025 Cryptographic Failures used for pickle: correct ID and title, wrong topic
+  (relevance isn't checked unless the reference is flagged first).
+- NIST SI-7 called "(System and Information Integrity)" and linked to key management:
+  that is the family name, not SI-7's title, and key management is SC-12. The loose title
+  matching let it pass.
+- Fix quality isn't checked: the path-traversal fix never resolves the path, so `../`
+  still gets past its `startswith` check, and the SSRF fix now blocks all host names.
+
+**Design decisions and limits:**
+- The model chooses, it doesn't invent: this keeps the AI's judgement about which entry
+  fits the sentence, while stopping new made-up IDs (tested with a fake "A99:2025" pick).
+- Because the "title belongs to" entry is offered as an option, the repair can follow a
+  wrong title instead of the topic (the A07 -> A06 case). That's why corrections are shown
+  as suggestions next to the answer, not applied automatically.
+- One continuation only: each one adds up to 2,048 tokens of context. Joining is not
+  always clean (here it restarted the "Framework Reference" heading mid-item).
+- Extra cost: a second answer pass plus a short repair call. On the GPU the whole answer
+  still took 13 s; on a laptop CPU it would be much slower, hence the `SELF_CHECK` switch.
+- Only references the checker flags are repaired.
+
 ## Test count so far
 
 239 original tests (after my setup fixes) + 10 framework routing + 10 answer health +
-23 reference checker + 14 security = **296 passed**.
+23 reference checker + 14 security + 8 self-check = **304 passed**.

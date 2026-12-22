@@ -169,3 +169,25 @@ def test_reference_check_can_be_switched_off(client, monkeypatch):
     resp = client.post("/chat/stream", json={"engagement_id": _engagement(client), "message": "Issues?"})
 
     assert "Reference check" not in resp.text
+
+
+# ---- titles inside the same brackets (missed in the live A4 test) -------------------
+
+LIVE_A4 = """- OWASP Top 10:2025 (A03:2025 Injection): Explicitly covers SQL Injection as a primary risk.
+- OWASP Top 10:2025 (A04:2025 Cryptographic Failures / A03:2025 Misconfiguration): Explicitly warns against pickle
+- OWASP Top 10:2025 (A04:2025 Cryptographic Failures): Recommends against using weak algorithms like MD5"""
+
+
+def test_title_inside_same_brackets_is_checked():
+    r = _status(LIVE_A4, "A03:2025")
+    assert r["status"] == "wrong_title"
+    assert r["official_title"] == "Software Supply Chain Failures"
+    assert "A05:2025" in r["note"]      # "Injection" is A05
+
+
+def test_correct_title_inside_same_brackets_still_passes():
+    assert _status(LIVE_A4, "A04:2025")["status"] == "verified"
+
+
+def test_sentence_after_id_is_not_read_as_a_title():
+    assert _status("CWE-89 is the most common web weakness: fix it first.", "CWE-89")["status"] == "verified"
