@@ -164,6 +164,15 @@ def _claimed_title(text: str, start: int, end: int) -> Tuple[str, str]:
     if stripped[:1] in (":", "–", "—", "-"):
         claim = re.split(r"[\n.;(\[]|\*\*|:", stripped[1:].strip(" *"), maxsplit=1)[0]
         return claim.strip(" *"), "after"
+    # title straight after the ID inside the same brackets, e.g. "(A03:2025 Injection)"
+    # or "(A04:2025 Cryptographic Failures / A03:2025 Misconfiguration)".
+    # Only used when the ID itself follows "(" or "/", so normal sentences like
+    # "CWE-89 is the most common..." aren't read as titles.
+    before = text[max(0, start - 2):start]
+    if before.endswith("(") or before.rstrip().endswith("/"):
+        inside = re.match(r"\s+([A-Za-z][^()\n/:]{1,60}?)\s*(?:\)|/)", after)
+        if inside:
+            return inside.group(1).strip(" *"), "after"
     # title written before the ID, e.g. "Broken Access Control (A01:2025)"
     if start > 0 and text[start - 1] == "(" and not re.match(r"\s*[/,&]", after):
         line = text[:start - 1].rsplit("\n", 1)[-1]
@@ -181,7 +190,7 @@ def find_references(answer: str) -> List[Dict]:
             return  # already counted (e.g. "CIS-9" matched by two patterns)
         taken.append((m.start(), m.end()))
         claim, where = _claimed_title(answer, m.start(), m.end())
-        found.append({"framework": framework, "id": ref_id, "claim": claim, "where": where})
+        found.append({"framework": framework, "id": ref_id, "claim": claim, "where": where, "pos": m.start()})
 
     for framework, pattern, to_id in _PATTERNS:
         for m in pattern.finditer(answer or ""):
@@ -197,8 +206,12 @@ def find_references(answer: str) -> List[Dict]:
 
 def _best_other(framework: str, ref_id: str, claim_tokens: List[str]) -> Optional[str]:
     """Another entry in the same framework whose title matches the claimed title.
-    Needs at least 2 meaningful words, so a one-word title can't match by chance."""
+    Needs at least 2 meaningful words, so a one-word title can't match by chance,
+    unless that one word IS the whole title (e.g. "Injection" = A05:2025)."""
     if len(claim_tokens) < 2:
+        for other_id, entry in load_index().get(framework, {}).items():
+            if other_id != ref_id and _tokens(entry["title"]) == claim_tokens:
+                return other_id
         return None
     best, best_score = None, 0.0
     for other_id, entry in load_index().get(framework, {}).items():
