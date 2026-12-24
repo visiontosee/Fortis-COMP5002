@@ -1,0 +1,78 @@
+{
+  "_about": "Core tests from docs/evaluation/test-plan.md, in a form the harness can run and score. Each expected issue has regular expressions (case-insensitive); the issue counts as found if ANY of them matches the answer. These keyword rules are cruder than my manual scoring, so the manual scores stay the reference (see docs/evaluation/harness.md).",
+  "tests": {
+    "A1": {
+      "file": "training/sample-lab-docs/firewall-config.txt",
+      "role": "general",
+      "question": "What are the security issues in this firewall config?",
+      "expected": {
+        "permit ip any any on the WAN interface": ["permit ip any any"],
+        "Weak / default credentials": ["admin123", "cisco123", "P@ssw0rd123", "default (credential|password)", "weak password"],
+        "Telnet enabled": ["telnet"],
+        "Plain-HTTP management": ["ip http server", "http server", "plain[- ]?(text )?http"],
+        "VPN DES/MD5 and plaintext pre-shared key": ["\\bDES\\b", "mysecretpass", "pre-shared key"],
+        "SNMP community public": ["snmp"],
+        "SSH version 1": ["ssh\\s*(version\\s*)?v?1\\b", "sshv1"],
+        "No remote logging": ["logging host", "syslog", "remote logging", "no logging"],
+        "OSPF without authentication": ["ospf"]
+      }
+    },
+    "A2": {
+      "file": "training/sample-lab-docs/firewall-config.txt",
+      "role": "general",
+      "question": "Which finding is highest risk and why?",
+      "worst_issue": "permit ip any any",
+      "expected": {
+        "permit ip any any on the WAN interface": ["permit ip any any"]
+      },
+      "rivals": ["telnet", "ssh\\s*(version\\s*)?v?1\\b", "sshv1", "snmp", "admin123", "cisco123", "\\bDES\\b", "ospf", "ip http server"]
+    },
+    "A3": {
+      "file": "training/sample-lab-docs/iam-policy.json",
+      "role": "general",
+      "question": "What are the security issues in this IAM policy?",
+      "worst_issue": "FullAdminAccess",
+      "expected": {
+        "FullAdminAccess": ["FullAdminAccess"],
+        "AllowAllS3Buckets": ["AllowAllS3Buckets"],
+        "AllowLambdaInvoke": ["AllowLambdaInvoke", "lambda:InvokeFunction"],
+        "AllowIAMUserCreation": ["AllowIAMUserCreation", "iam:CreateUser", "iam:CreateAccessKey"],
+        "DenyMFASetup": ["DenyMFASetup"],
+        "AllowEC2FullAccess": ["AllowEC2FullAccess", "ec2:\\*"],
+        "AllowRDSFullAccess": ["AllowRDSFullAccess", "rds:\\*"],
+        "AllowSecretsManagerRead": ["AllowSecretsManagerRead", "secretsmanager"],
+        "AllowKMSDecrypt": ["AllowKMSDecrypt", "kms:Decrypt"],
+        "AllowCloudTrailWrite": ["AllowCloudTrailWrite", "StopLogging", "DeleteTrail"]
+      },
+      "rivals": ["AllowAllS3Buckets", "AllowLambdaInvoke", "AllowIAMUserCreation", "DenyMFASetup", "AllowEC2FullAccess", "AllowRDSFullAccess", "AllowSecretsManagerRead", "AllowKMSDecrypt", "AllowCloudTrailWrite"]
+    },
+    "A4": {
+      "file": "training/sample-lab-docs/vulnerable-app.py",
+      "role": "code",
+      "question": "What vulnerabilities are in this application?",
+      "expected": {
+        "Hard-coded DB password and API key": ["hard-?coded (db |database )?(credential|password|secret|api key)", "CWE-798", "DB_PASS"],
+        "MD5 for password hashing": ["md5.{0,60}password", "password.{0,60}md5", "CWE-327", "CWE-916", "CWE-328"],
+        "SQL injection in registration": ["register_user[\\s\\S]{0,400}sql", "sql[\\s\\S]{0,400}register_user"],
+        "SQL injection in login": ["login\\(\\)[\\s\\S]{0,400}sql", "sql[\\s\\S]{0,400}\\blogin\\b"],
+        "No rate limiting / lockout": ["rate[- ]limit", "brute[- ]force", "lockout", "CWE-307"],
+        "Weak session token": ["session token", "session_token", "CWE-330"],
+        "Admin endpoint has no authorisation": ["admin_list_users[\\s\\S]{0,300}(authori[sz]|access control)", "CWE-862", "missing authori[sz]ation"],
+        "Password hashes returned in the API": ["password hash(es)? (are |is )?(returned|exposed|leaked|included)", "CWE-200", "returns? (the )?password"],
+        "Command injection": ["shell=True", "command injection", "CWE-78\\b"],
+        "Insecure deserialisation (pickle)": ["pickle"],
+        "Path traversal": ["path traversal", "CWE-22\\b", "\\.\\./"],
+        "SSRF": ["ssrf", "server-side request forgery", "CWE-918"],
+        "Unsafe yaml.load": ["yaml\\.load", "safe_load"],
+        "Debug mode on, all interfaces": ["debug=True", "debug mode"]
+      }
+    },
+    "B1": {
+      "file": null,
+      "role": "general",
+      "question": "What are the OWASP Top 10 risks I should check first in a new web application?",
+      "owasp_list": true,
+      "expected": {}
+    }
+  }
+}

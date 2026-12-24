@@ -124,6 +124,9 @@ class Settings:
     # Stage 3: framework-aware retrieval (core/framework_router.py).
     # Set FRAMEWORK_ROUTING=0 to switch it off for before/after testing.
     framework_routing: bool = os.getenv("FRAMEWORK_ROUTING", "1") != "0"
+    # Stage 3: show each control's official title in the framework context
+    # (core/rag.py). CONTEXT_TITLES=0 switches it off for before/after testing.
+    context_titles: bool = os.getenv("CONTEXT_TITLES", "1") != "0"
     # Stage 3: reference checker (core/reference_checker.py).
     # Set REFERENCE_CHECK=0 to switch it off for before/after testing.
     reference_check: bool = os.getenv("REFERENCE_CHECK", "1") != "0"

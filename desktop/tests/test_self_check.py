@@ -76,6 +76,7 @@ def test_continues_at_most_once_then_warns(client, monkeypatch):
 
     assert len(calls) == 1 + self_check.MAX_CONTINUATIONS
     assert answer_health.TRUNCATED_NOTE in resp.text
+    assert self_check.CONTINUED_NOTE in resp.text   # both notes: continued, but cut off again
 
 
 def test_continuation_drops_old_history_to_save_context():

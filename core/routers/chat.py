@@ -170,7 +170,7 @@ async def chat_stream_endpoint(req: ChatRequest):
             break
         answer = "".join(acc)
         notes = []
-        if continuations and finish_reason != "length":
+        if continuations:
             notes.append(self_check.CONTINUED_NOTE)
         warning = answer_health.warning(finish_reason, stopped_for_loop)
         if warning:

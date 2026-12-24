@@ -92,7 +92,7 @@ def build_context_block(engagement_id: str, query: str) -> str:
             suffix = f" ({version})" if version else ""
             # Stage 3: include the official title so the model doesn't have to
             # guess it (B1: correct descriptions but old 2021 titles from memory)
-            title = meta.get("title")
+            title = meta.get("title") if settings.context_titles else None
             title_part = f" {title}:" if title else ""
             parts.append(f"[{tag}{suffix}]{title_part} {h['text']}")
 
