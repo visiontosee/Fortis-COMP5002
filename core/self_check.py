@@ -14,6 +14,9 @@ What this does after an answer, without the user asking:
    The pick is then checked: it must be one of the offered candidates, so the
    model can't invent a new ID. Only checked picks are shown, as
    "Suggested corrections".
+   Old OWASP editions are the exception: the reference checker already knows
+   the 2025 replacement from the official mapping, so the model isn't asked
+   (in the 24 Dec harness run it picked the wrong one in 2 of 2 cases).
 
 Can be switched off with SELF_CHECK=0 (core/config.py).
 """
@@ -127,6 +130,9 @@ async def repair_references(
 ) -> str:
     """'Suggested corrections' section for flagged references ("" if none can be fixed)."""
     flagged = [r for r in results if r["status"] in _NEEDS_REPAIR and r["framework"] != "CIS_INVALID"]
+    # fixed replacements (old OWASP editions) need no model
+    fixed = [r for r in flagged if r.get("replacement")]
+    flagged = [r for r in flagged if not r.get("replacement")]
     problems = []
     for ref in flagged[:MAX_REPAIRS]:
         sentence = _sentence_around(answer, ref.get("pos", 0))
@@ -134,16 +140,24 @@ async def repair_references(
         if candidates:
             index = reference_checker.load_index()[ref["framework"]]
             problems.append({"ref": ref, "sentence": sentence, "candidates": candidates, "index": index})
-    if not problems:
-        return ""
-
-    reply = await chat_fn(build_repair_prompt(problems), temperature=0.0, max_tokens=200)
-    choices = parse_choices(reply, problems)
-    if not choices:
+    choices = {}
+    if problems:
+        reply = await chat_fn(build_repair_prompt(problems), temperature=0.0, max_tokens=200)
+        choices = parse_choices(reply, problems)
+    if not choices and not fixed:
         return ""
 
     lines = ["\n\n**Suggested corrections (self-check):** Fortis re-checked the flagged "
              "references against its framework data and suggests:"]
+    owasp = reference_checker.load_index()["OWASP_TOP10"]
+    seen = set()
+    for ref in fixed:
+        if (ref["id"], ref["replacement"]) in seen:
+            continue
+        seen.add((ref["id"], ref["replacement"]))
+        new = ref["replacement"]
+        lines.append(f"- Instead of {ref['id']}, use **{new}: {owasp[new]['title']}** ✅ "
+                     "(from the OWASP 2025 list, no model needed) · [source](https://owasp.org/Top10/2025/)")
     for n, chosen in sorted(choices.items()):
         p = problems[n - 1]
         entry = p["index"][chosen]

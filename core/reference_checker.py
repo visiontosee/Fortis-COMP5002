@@ -14,7 +14,9 @@ What this does, after each answer:
    (core/frameworks/*.json) and gives it a status:
      verified        - the ID is in the data and the title (if given) matches
      wrong_title     - the ID is in the data but the answer's title doesn't match
-     wrong_edition   - e.g. an OWASP 2021 ID, when the data is the 2025 list
+     wrong_edition   - e.g. an OWASP 2021 ID, when the data is the 2025 list;
+                       the 2025 replacement is looked up from the official
+                       2021 -> 2025 mapping (no model involved)
      invalid         - not a real ID format (e.g. "CIS-AC-2", "CIS Control 25")
      not_in_data     - can't be checked: Fortis only holds part of some
                        frameworks (e.g. 39 ATT&CK entries), so this does NOT
@@ -24,6 +26,15 @@ What this does, after each answer:
 3. format_section() turns the results into a short "Reference check" section
    with the official title and a link for each reference (enrichment).
 4. summary() counts the results, for my citation-accuracy metric.
+
+Fixes after the harness run of 24 Dec (see docs/evaluation/harness.md):
+- a sentence after an ID ("A.8.8: Failure to remediate this vulnerability")
+  is a description, not a title, so it is no longer flagged as a wrong title;
+- HIPAA sub-paragraphs like "164.308(a)(2)(ii)" are read as one reference
+  (before, "(ii)" was read as the title "ii");
+- OWASP 2021 IDs get a fixed 2025 replacement from the official mapping,
+  because the self-check model picked the wrong one in 2 of 2 cases;
+- bare OWASP IDs ("A02") follow the edition the answer says it uses.
 
 It only reads local data (nothing is sent anywhere). It can be switched off
 with REFERENCE_CHECK=0 for before/after testing.
@@ -130,8 +141,9 @@ _PATTERNS: List[Tuple[str, "re.Pattern", object]] = [
     ("NIST_CSF", re.compile(r"\b(GV|ID|PR|DE|RS|RC)\.([A-Z]{2})(?:-\d{1,2})?\b"),
      lambda m: f"{m.group(1)}.{m.group(2)}"),
     ("ISO_27001", re.compile(r"\bA\.([5-8])\.(\d{1,2})\b"), lambda m: f"A.{m.group(1)}.{m.group(2)}"),
-    ("HIPAA", re.compile(r"\b164\.(3\d\d)(\s*\([a-z]\))?(\s*\(\d+\))?"),
-     lambda m: "164." + m.group(1) + "".join((g or "").replace(" ", "") for g in m.groups()[1:])),
+    # deeper sub-paragraphs like "(ii)(A)" are part of the same reference, not a title
+    ("HIPAA", re.compile(r"\b164\.(3\d\d)(\s*\([a-z]\))?(\s*\(\d+\))?(?:\((?:[ivx]+|[A-Z])\))*"),
+     lambda m: "164." + m.group(1) + "".join((g or "").replace(" ", "") for g in m.groups()[1:3])),
     ("PCI_DSS", re.compile(r"\bReq(?:uirement)?\.?\s*(\d{1,2}(?:\.\d{1,2})?)\b"), lambda m: f"Req{m.group(1)}"),
     ("SOC_2", re.compile(r"\b(CC\d(?:\.\d{1,2})?|PI1)\b"), lambda m: m.group(1)),
     ("GDPR", re.compile(r"\bArt(?:icle|\.)\s*(\d{1,2})\b"), lambda m: f"Art.{m.group(1)}"),
@@ -162,7 +174,8 @@ def _claimed_title(text: str, start: int, end: int) -> Tuple[str, str]:
         claim = stripped[1:close if close != -1 else 120]
         return claim.strip(" *"), "after"
     if stripped[:1] in (":", "–", "—", "-"):
-        claim = re.split(r"[\n.;(\[]|\*\*|:", stripped[1:].strip(" *"), maxsplit=1)[0]
+        # stop at the end of the name: "– Injection) | MITRE..." -> "Injection"
+        claim = re.split(r"[\n.;(\[)|]|\s/\s|\*\*|:", stripped[1:].strip(" *"), maxsplit=1)[0]
         return claim.strip(" *"), "after"
     # title straight after the ID inside the same brackets, e.g. "(A03:2025 Injection)"
     # or "(A04:2025 Cryptographic Failures / A03:2025 Misconfiguration)".
@@ -181,6 +194,52 @@ def _claimed_title(text: str, start: int, end: int) -> Tuple[str, str]:
     return "", ""
 
 
+# Official OWASP Top 10 2021 -> 2025 mapping (owasp.org/Top10/2025). SSRF (A10:2021)
+# was merged into Broken Access Control.
+OWASP_2021 = {
+    "A01": ("Broken Access Control", "A01:2025"),
+    "A02": ("Cryptographic Failures", "A04:2025"),
+    "A03": ("Injection", "A05:2025"),
+    "A04": ("Insecure Design", "A06:2025"),
+    "A05": ("Security Misconfiguration", "A02:2025"),
+    "A06": ("Vulnerable and Outdated Components", "A03:2025"),
+    "A07": ("Identification and Authentication Failures", "A07:2025"),
+    "A08": ("Software and Data Integrity Failures", "A08:2025"),
+    "A09": ("Security Logging and Monitoring Failures", "A09:2025"),
+    "A10": ("Server-Side Request Forgery", "A01:2025"),
+}
+
+# How descriptions start; titles don't start like this
+_DESCRIPTION_START = re.compile(
+    r"^(this|the|these|those|that|it|its|while|although|if|when|any|all|an?|"
+    r"requires?|required|mandates?|ensures?|implied|directly|explicitly|"
+    r"adversaries|attackers|failure to)\b", re.I)
+_DESCRIPTION_WORDS = re.compile(r"\b(you|your|our|must|should|cannot)\b", re.I)
+
+
+def is_description(claim: str) -> bool:
+    """True if the text after an ID reads as a sentence about it, not as its title,
+    e.g. "Requires robust technical controls" or "The presence of these vulnerabilities...".
+    A description can't be checked against the official title, so it isn't flagged."""
+    words = claim.split()
+    return bool(words) and (
+        bool(_DESCRIPTION_START.match(claim))
+        or bool(_DESCRIPTION_WORDS.search(claim))
+        or len(words) > 15
+    )
+
+
+def _owasp_edition(answer: str) -> str:
+    """Which edition bare OWASP IDs ("A02") belong to: 2021 only if the answer
+    says it uses 2021 and never mentions 2025."""
+    says_2021 = re.search(r"OWASP[^\n]{0,30}\b2021\b|\bA\d{2}:2021\b", answer)
+    says_2025 = re.search(r"OWASP[^\n]{0,30}\b2025\b|\bA\d{2}:2025\b", answer)
+    return "2021" if says_2021 and not says_2025 else "2025"
+
+
+_OWASP_NAME_AFTER = re.compile(r"\s+((?:[A-Z][\w&'-]*\s?){1,5})(?=[,.;)\n]|$)")
+
+
 def find_references(answer: str) -> List[Dict]:
     """Every framework ID mentioned in the answer, with any title given for it."""
     found, taken = [], []
@@ -190,6 +249,13 @@ def find_references(answer: str) -> List[Dict]:
             return  # already counted (e.g. "CIS-9" matched by two patterns)
         taken.append((m.start(), m.end()))
         claim, where = _claimed_title(answer, m.start(), m.end())
+        if not claim and framework == "OWASP_TOP10":
+            # OWASP lists often write the name straight after the ID: "A03:2021 Injection,"
+            name = _OWASP_NAME_AFTER.match(answer[m.end():m.end() + 80])
+            if name:
+                claim, where = name.group(1).strip(), "after"
+        if is_description(claim):
+            claim, where = "", ""
         found.append({"framework": framework, "id": ref_id, "claim": claim, "where": where, "pos": m.start()})
 
     for framework, pattern, to_id in _PATTERNS:
@@ -197,8 +263,9 @@ def find_references(answer: str) -> List[Dict]:
             add(framework, to_id(m), m)
 
     if re.search(r"\bOWASP\b", answer or "", re.I):  # bare "A07" only counts in OWASP answers
+        edition = _owasp_edition(answer)
         for m in _BARE_OWASP.finditer(answer):
-            add("OWASP_TOP10", f"A{m.group(1)}:2025", m)
+            add("OWASP_TOP10", f"A{m.group(1)}:{edition}", m)
     return found
 
 
@@ -223,10 +290,34 @@ def _best_other(framework: str, ref_id: str, claim_tokens: List[str]) -> Optiona
     return best if best_score >= 0.67 else None
 
 
+def _owasp_replacement(ref_id: str, claim: str, claim_tokens: List[str]) -> Dict:
+    """Note and fixed 2025 replacement for an older OWASP ID (no model involved).
+    The answer's own title is used first, because the number is sometimes wrong
+    too (e.g. "A02:2021 Broken Access Control"); otherwise the official mapping."""
+    index = load_index()["OWASP_TOP10"]
+    number, year = ref_id.split(":")
+    if claim_tokens:
+        by_title = _best_other("OWASP_TOP10", "", claim_tokens)
+        if by_title:
+            return {"replacement": by_title,
+                    "note": f'an older edition ({year}); in the 2025 list, "{claim}" is '
+                            f'{by_title} {index[by_title]["title"]}'}
+    if year == "2021" and number in OWASP_2021:
+        old_title, new_id = OWASP_2021[number]
+        if claim_tokens and _overlap(claim_tokens, old_title) < 0.5:
+            return {"replacement": None,
+                    "note": f'an older edition (2021), and the title "{claim}" doesn\'t match '
+                            f'{ref_id} ({old_title}) either'}
+        return {"replacement": new_id,
+                "note": f"an older edition (2021); {ref_id} {old_title} is "
+                        f'{new_id} {index[new_id]["title"]} in the 2025 list'}
+    return {"replacement": None, "note": f"an older edition ({year}); Fortis's data is the 2025 list"}
+
+
 def _check_one(ref: Dict) -> Dict:
     framework, ref_id = ref["framework"], ref["id"]
     claim_tokens = _tokens(ref["claim"])
-    result = dict(ref, status="verified", official_title="", url="", note="")
+    result = dict(ref, status="verified", official_title="", url="", note="", replacement=None)
 
     if framework == "CIS_INVALID":
         result.update(framework="CIS_CONTROLS", status="invalid",
@@ -235,10 +326,8 @@ def _check_one(ref: Dict) -> Dict:
         return result
 
     if framework == "OWASP_TOP10" and not ref_id.endswith(":2025"):
-        current = load_index()["OWASP_TOP10"].get(ref_id.split(":")[0] + ":2025")
-        result.update(status="wrong_edition", url="https://owasp.org/Top10/2025/",
-                      note="an older edition; Fortis's data is the 2025 list"
-                           + (f", where this number is {current['title']}" if current else ""))
+        result.update(status="wrong_edition", url="https://owasp.org/Top10/2025/")
+        result.update(_owasp_replacement(ref_id, ref["claim"], claim_tokens))
         return result
 
     if framework == "CIS_CONTROLS" and not 1 <= int(ref_id.split("-")[1]) <= 18:

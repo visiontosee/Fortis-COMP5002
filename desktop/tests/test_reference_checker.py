@@ -191,3 +191,74 @@ def test_correct_title_inside_same_brackets_still_passes():
 
 def test_sentence_after_id_is_not_read_as_a_title():
     assert _status("CWE-89 is the most common web weakness: fix it first.", "CWE-89")["status"] == "verified"
+
+
+# ---- fixes after the harness run of 24 Dec (examples from those answers) -----------
+
+def test_description_after_colon_is_not_a_title():
+    # A4 on, run 2: a sentence about A.8.8, not a wrong title
+    text = ("**ISO 27001 A.8.8:** The presence of these vulnerabilities indicates a failure "
+            "to identify and remediate technical vulnerabilities in a timely manner.")
+    assert _status(text, "A.8.8")["status"] == "verified"
+
+
+def test_description_in_brackets_is_not_a_title():
+    # A4 on, run 1
+    text = "**ISO 27001 A.8.8** (Requires robust technical controls for data protection)."
+    assert _status(text, "A.8.8")["status"] == "verified"
+
+
+def test_short_wrong_titles_are_still_flagged():
+    # the description rule must not hide real wrong titles (A3 on, run 1 / A4 on, run 3)
+    assert _status("**NIST CSF PR.DS (Detect):** Implement monitoring", "PR.DS")["status"] == "wrong_title"
+    assert _status("CWE-77 (Improper Validation of External Input)", "CWE-77")["status"] == "wrong_title"
+
+
+def test_is_description():
+    assert rc.is_description("Requires management to ensure security is applied")
+    assert rc.is_description("implied by your provided CWE-79 context")
+    assert not rc.is_description("Exploitation for Client Execution")
+    assert not rc.is_description("Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')")
+
+
+def test_hipaa_subparagraph_is_one_reference():
+    # A3 on, run 1: "(ii)(A)" used to be read as the title "ii"
+    r = _status("**HIPAA 164.308(a)(2)(ii)(A) (Audit Controls):** Requires the implementation", "164.308(a)(2)")
+    assert r["claim"] == "Audit Controls"
+    assert r["status"] == "wrong_title"
+    assert "164.312(b)" in r["note"]
+
+
+def test_owasp_2021_gets_fixed_replacement_by_title():
+    # A4 on, run 2: the self-check model suggested A02:2025 for both of these
+    text = "The issues align with A01:2021 Broken Access Control, A02:2021 Cryptographic Failures, and more."
+    assert _status(text, "A01:2021")["replacement"] == "A01:2025"
+    assert _status(text, "A02:2021")["replacement"] == "A04:2025"
+
+
+def test_owasp_2021_title_wins_over_wrong_number():
+    # A4 on, run 3: "A02:2021 – Broken Access Control" (A02:2021 was Cryptographic Failures)
+    r = _status("OWASP Top 10:2021 (A02:2021 – Broken Access Control) | ISO", "A02:2021")
+    assert r["replacement"] == "A01:2025"
+
+
+def test_owasp_2021_without_title_uses_official_mapping():
+    r = _status("This is covered by OWASP A02:2021.", "A02:2021")
+    assert r["replacement"] == "A04:2025"
+
+
+def test_owasp_2021_title_matching_neither_edition_gets_no_replacement():
+    # A4 on, run 2: A06:2021 was Vulnerable and Outdated Components
+    r = _status("They align with A06:2021 Broken Authentication.", "A06:2021")
+    assert r["status"] == "wrong_edition"
+    assert r["replacement"] is None
+    assert "doesn't match" in r["note"]
+
+
+def test_bare_owasp_ids_follow_the_answers_edition():
+    # B1 off, run 3 used the 2021 list but wrote bare "A02"
+    old = "Based on the OWASP Top 10 (2021):\n### 2. Cryptographic Failures (A02)"
+    r = _status(old, "A02:2021")
+    assert r["status"] == "wrong_edition" and r["replacement"] == "A04:2025"
+    new = "Based on the OWASP Top 10:2025:\n### 2. Security Misconfiguration (A02)"
+    assert _status(new, "A02:2025")["status"] == "verified"
