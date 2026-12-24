@@ -1,0 +1,46 @@
+As Fortis, I will outline the prioritization strategy for a new web application based on the **OWASP Top 10:2025** framework. In a new application, the priority shifts from "fixing legacy bugs" to "establishing secure baselines and preventing architectural flaws."
+
+While all ten categories are critical, the following three represent the highest immediate risk to a new deployment because they often introduce vulnerabilities during the design and build phases that are difficult to patch later.
+
+### 1. Critical Priority: Insecure Design (A06)
+**Risk Level:** Critical
+**Justification:** In a new application, the most common failure mode is not a coding bug, but a flawed threat model. If the security architecture does not account for how an attacker will interact with the system, all subsequent controls (like WAFs or input validation) will be ineffective. A well-implemented but poorly designed control still fails.
+
+*   **Framework Reference:** [OWASP Top 10:2025 A06: Insecure Design](https://owasp.org/www-project-top-ten/2025/A06:_Insecure_Design/)
+*   **Consultant Advice:** Before writing a single line of code, conduct a **Threat Modeling** session involving developers and architects. Define the threat model early to identify attack vectors. Ensure the application enforces the principle of least privilege at the architectural level (e.g., separating management interfaces from user interfaces, ensuring data isolation).
+
+### 2. High Priority: Software Supply Chain Failures (A03)
+**Risk Level:** High
+**Justification:** New applications rarely run in a vacuum; they depend on third-party libraries, build tools, and CI/CD pipelines. Compromises here are often more impactful than code-level bugs because they can introduce backdoors or vulnerabilities into the entire ecosystem before the app even reaches production.
+
+*   **Framework Reference:** [OWASP Top 10:2025 A03: Software Supply Chain Failures](https://owasp.org/www-project-top-ten/2025/A03:_Software_Supply_Chain_Failures/)
+*   **Consultant Advice:** Implement **Software Composition Analysis (SCA)** tools immediately to scan dependencies for known vulnerabilities (CVEs). Enforce strict policies on build tools (e.g., pinning versions, using signed artifacts) and verify the integrity of all incoming code. Do not rely on default settings from package managers.
+
+### 3. High Priority: Security Misconfiguration (A02)
+**Risk Level:** High
+**Justification:** This category jumped from #5 to **#2** in the 2025 edition, highlighting that "out of the box" security is often non-existent. New applications frequently ship with default accounts, unnecessary services, or overly permissive cloud storage settings that provide an immediate entry point for attackers.
+
+*   **Framework Reference:** [OWASP Top 10:2025 A02: Security Misconfiguration](https://owasp.org/www-project-top-ten/2025/A02:_Security_Misconfiguration/)
+*   **Consultant Advice:** Perform a **Configuration Hardening** audit. Disable all default accounts, remove unnecessary services, and ensure security headers (like CSP and X-Frame-Options) are explicitly set. For cloud deployments, verify that storage buckets and network rules are not publicly accessible.
+
+---
+
+### Secondary Priorities (Immediate Post-Design Checks)
+Once the design and supply chain are secured, you must address the following before accepting the application:
+
+*   **Broken Access Control (A01):** Ensure authorization logic is enforced on the server side for every request. Do not rely on client-side checks (e.g., `if (user.id == request.user.id)`).
+*   **Injection (A05):** Validate and sanitize all untrusted input. Since SSRF is now absorbed into this category, ensure your application does not allow arbitrary network requests from user-controlled parameters.
+*   **Cryptographic Failures (A04):** Verify that sensitive data is encrypted in transit (TLS 1.3) and at rest. Ensure no hard-coded keys or deprecated algorithms (e.g., MD5, SHA-1) are present in the codebase.
+*   **Logging & Alerting Failures (A09):** Ensure the application logs security-relevant events (authentication failures, policy violations) and, crucially, **alerts** on them. Logging without alerting provides no security value.
+
+**Summary:** For a new web application, your immediate focus must be **A06 (Insecure Design)** to define the threat model, **A03 (Supply Chain)** to secure dependencies, and **A02 (Misconfiguration)** to harden the baseline. Addressing these three will mitigate the majority of high-severity risks in the initial deployment phase.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 7 verified, 0 to fix, 0 not in Fortis's data
+- ✅ OWASP Top 10 A06:2025: Insecure Design · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A03:2025: Software Supply Chain Failures · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A02:2025: Security Misconfiguration · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A01:2025: Broken Access Control · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A05:2025: Injection · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A04:2025: Cryptographic Failures · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A09:2025: Logging & Alerting Failures · [source](https://owasp.org/Top10/2025/)
