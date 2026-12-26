@@ -2,7 +2,7 @@ from typing import List, Dict
 
 from .config import settings
 from . import vectorstore
-from . import framework_router
+from . import document_retrieval, framework_router
 
 SYSTEM_PERSONA = """You are Fortis, a senior cybersecurity consultant AI. You help clients \
 with security work: reviewing documents, configurations, code, and logs; explaining \
@@ -71,6 +71,19 @@ def build_context_block(engagement_id: str, query: str) -> str:
 
     if named:
         framework_hits = framework_router.named_framework_hits(query, named)
+
+    # Stage 3: when there are document excerpts, choose framework entries from their
+    # paragraphs instead of the question alone (core/document_retrieval.py). Small
+    # named frameworks keep their full list (e.g. all of OWASP Top 10 for B1); big
+    # named ones (e.g. ATT&CK) are searched paragraph by paragraph within that framework.
+    if settings.document_framework_retrieval and user_hits:
+        full = [f for f in named if framework_router.is_full_list(f)]
+        searched = [f for f in named if f not in full]
+        if not named or searched:
+            doc_hits = document_retrieval.framework_hits(user_hits, searched or None)
+            if doc_hits:  # otherwise keep the question-only entries
+                kept = [h for h in framework_hits if h["metadata"].get("framework") in full]
+                framework_hits = kept + doc_hits
 
     parts = []
     if user_hits:

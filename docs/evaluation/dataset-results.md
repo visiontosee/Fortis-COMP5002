@@ -11,7 +11,7 @@ The first attempt failed. C1 ends "…Give the technique ID for each and the evi
 **from the report**", and Fortis's report detector fired whenever "give/write/make…"
 and "report" appeared anywhere. So Fortis started building a Word report instead of
 answering. Fixed in `core/report_intent.py` (and the matching check in
-`server/static/index.html`): troubleshooting log entry 12. None of the repo's sample
+`server/static/index.html`): troubleshooting log entry 13. None of the repo's sample
 tests mention a "report", so this needed a realistic incident question to show up.
 
 ## 2. Results
@@ -53,9 +53,10 @@ The next section shows what happened when the needed entry was missing.
 
 **What the answers showed**
 1. **T1189 Drive-by Compromise was not in Fortis's data** (39 ATT&CK entries).
-2. So for "initial access", retrieval could only offer the entries it had: **T1190
-   and T1566**. The model cited them in 4 of 6 C1 runs, even though the report says
-   "no user action, normal browsing", which is a drive-by.
+2. The model cited **T1190 or T1566** in 4 of 6 C1 runs, even though the report says
+   "no user action, normal browsing", which is a drive-by. *(Correction, see section 6:
+   I first thought retrieval offered these two. It didn't. Retrieval offered no
+   techniques at all, so these came from the model's own memory.)*
 3. When an answer did cite T1189, the checker reported "not in Fortis's data; the
    title belongs to T1190". **The self-check then "corrected" the right ID to the
    wrong one** (C2 on, runs 2 and 3: T1189 → T1190; also T1219.001 → T1190, and in
@@ -94,11 +95,59 @@ parent or its tactic, which removes the wrong title but not the wrong claim.
 - **The cti role adds ATT&CK mappings even when not asked** (e.g. in the C2 IOC tables),
   and most of those extra IDs are wrong.
 
-## 5. Next test
+## 5. Next test (superseded by section 6)
 
 Re-run C1 and C2 on the lab PC to check whether adding T1189 changes the ATT&CK
 answers and stops the wrong "corrections":
 
 ```
 .venv\Scripts\python.exe -m evaluation.harness --tests C1 C2 --runs 3 --compare
+```
+
+
+## 6. Cycle 4: adding T1189 changed nothing, and why
+
+**Re-test** (`run-20261226-2058`, C1 and C2): exactly the same scores as before
+(C1 off 50/17/17%, on 33/17/33%). Identical scores meant identical prompts, so
+T1189 never reached the model.
+
+**Cause, proved with `docs/evaluation/retrieval-check-c1.py`** (it uploads the real
+file the way Fortis does and prints the framework entries the model would get):
+framework entries were chosen by searching with the **question alone**. The C1
+question says nothing about browsers, so the search returned 4 ATT&CK **tactics**
+(Collection, Defense Evasion, Impact, Discovery) and **no techniques at all**.
+Tactics have generic text ("The adversary is trying to…"), so they match almost
+anything. The same problem explains A4: the question-only search gave T1203, A.8.8,
+T1053 and TA0002, which are exactly the references every A4 answer used, even for
+SQL injection.
+
+**Five strategies compared before changing anything** (no model needed, seconds each):
+
+| Strategy | C1: expected techniques given to the model | A4: relevant entries |
+|---|---|---|
+| A. Question only (old) | 0 of 6 | 0 of 4 |
+| B. Question + document text | 0 of 6 | 3 of 4 |
+| C. One search per document chunk | 1 of 6 | 4 of 5 |
+| D. Per chunk, techniques only | 2 of 6 | 3 of 4 |
+| **E. Per paragraph, techniques only** | **5 of 6** (T1189, T1203, T1105, T1071, T1486) | **6 of 8** (CWE-89, -502, -22, -798, A05, A07) |
+
+**Fix:** strategy E is in `core/document_retrieval.py`, with a switch
+(`DOC_FRAMEWORK_RETRIEVAL`, on by default, and part of the harness's `--compare`).
+When a question has document excerpts, each paragraph gets its own small framework
+search, ATT&CK tactics are skipped, and up to 8 entries are kept. Small frameworks
+named in the question still get their full list (all of OWASP Top 10 for B1). If the
+excerpts have no usable paragraphs, it falls back to the old search. There are 7 new
+tests (**343 in total**).
+
+**Trade-offs:** up to 24 extra small searches per question (milliseconds each with
+the small embedding model), and up to 8 framework entries instead of 4 in the prompt
+(about 300 more tokens). T1027 (encoded payloads) still isn't picked. E also picked
+some loosely related entries (CIS 5.2, CWE-362), so better retrieval doesn't mean
+every entry fits.
+
+**Next test:** the full harness with `--compare`, because this changes every test
+that has a file (A3, A4, C1–C4), not only C1:
+
+```
+.venv\Scripts\python.exe -m evaluation.harness --tests A3 A4 C1 C2 C3 C4 --runs 3 --compare
 ```

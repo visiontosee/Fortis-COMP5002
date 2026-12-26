@@ -133,6 +133,9 @@ class Settings:
     # Stage 3: self-check workflow (core/self_check.py): auto-continue cut-off
     # answers and suggest verified fixes for flagged references. SELF_CHECK=0 = off.
     self_check: bool = os.getenv("SELF_CHECK", "1") != "0"
+    # Stage 3: choose framework entries from the uploaded document's paragraphs, not only
+    # the question (core/document_retrieval.py, found with test C1 on 26 Dec).
+    document_framework_retrieval: bool = os.getenv("DOC_FRAMEWORK_RETRIEVAL", "1") != "0"
 
 
 def _normalize_rag_level(value: str) -> str:

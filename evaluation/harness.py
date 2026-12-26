@@ -49,7 +49,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS_FILE = os.path.join(ROOT, "evaluation", "tests.json")
 RESULTS_DIR = os.path.join(ROOT, "docs", "evaluation", "harness-results")
 PORT = 8799
-STAGE3_FEATURES = ["framework_routing", "context_titles", "reference_check", "self_check"]
+STAGE3_FEATURES = ["framework_routing", "context_titles", "reference_check", "self_check",
+                   "document_framework_retrieval"]
 
 # Start of the sections Fortis adds under an answer. Scoring only looks at the
 # answer itself, so Fortis's own notes and reference check don't count as findings.
