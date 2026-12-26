@@ -145,9 +145,67 @@ the small embedding model), and up to 8 framework entries instead of 4 in the pr
 some loosely related entries (CIS 5.2, CWE-362), so better retrieval doesn't mean
 every entry fits.
 
-**Next test:** the full harness with `--compare`, because this changes every test
+**Next test** (done, section 7): the full harness with `--compare`, because this changes every test
 that has a file (A3, A4, C1–C4), not only C1:
 
 ```
 .venv\Scripts\python.exe -m evaluation.harness --tests A3 A4 C1 C2 C3 C4 --runs 3 --compare
 ```
+
+
+## 7. Re-test with document-based retrieval (26 Dec, `run-20261226-2141`)
+
+All six tests with a file, 3 runs each, features off and on (on = all Stage 3
+features including the new retrieval).
+
+| Test | Off | On (new retrieval) | On before (runs of 24 and 26 Dec) |
+|---|---|---|---|
+| **C1** ATT&CK techniques | 33, 0, 33% | **83, 83, 83%** | 33, 17, 33% |
+| **A4** code review | 50, 57, 50% | **93, 86, 93%** | 71, 71, 79% |
+| A3 IAM policy | 60, 60, 70% | 60, 60, 60% | 80, 60, 70% |
+| C2 IOCs | 89, 89, 100% | 22 (loop), 100, 100% | 89, 89, 89% |
+| C3 says unconfirmed | 100% ×3 | 100% ×3 | 100% ×3 |
+| C4 response steps | 78, 67, 78% | 89, 78, 67% | 78, 89, 44% |
+| Time to first word | 0.2–0.37 s | 0.4–0.57 s | 0.2–0.37 s |
+
+**Checked by hand:**
+- **C1, all 3 runs:** T1189, T1203, T1105, T1486 and T1071, with evidence from the
+  report. No T1190 or T1566 at all (before: 4 of 6 runs). Run 3 marks T1486 as
+  "Inferred", as the report does. The new self-check option worked in practice:
+  run 2 got "Keep T1189, but its title is Drive-by Compromise". **T1027 is still
+  never named.** Run 1 still invents a CVE, and run 2 says the files "have been
+  encrypted", which overstates the report.
+- **A4 run 1:** 13 findings, including path traversal, hard-coded credentials,
+  the session token and rate limiting; CWE-89, -78, -502, -918, -22 and -798 all
+  verified. Weak points: SSRF is listed twice, and "(A06:2025) – Sensitive Data
+  Exposure" has the wrong title (A06:2025 is Insecure Design). The checker missed
+  that, because it doesn't read a title written after the closing bracket. I'm
+  recording that as a limitation rather than adding another title rule (see
+  `reference-checker-iteration.md` §7).
+- **A3, C3, C4:** no clear change. A3's file is an IAM policy, where the useful
+  frameworks (ISO/HIPAA) were already being retrieved.
+- **Cost:** about 0.2 s more before the first word, for the paragraph searches.
+
+**Variation between runs.** The "off" scores differ from earlier runs, although
+nothing in the off path changed (C1 off was 50/17/17% twice, now 33/0/33%). Earlier
+identical repeats happened when the same tests ran in the same order. This run
+started with A3 and A4, so the model's random choices played out differently. Off
+vs on *within* a run is still a fair comparison, but 3 runs don't show the full
+spread, and small differences (A3, C4) shouldn't be read as real changes.
+
+## 8. Cycle 5: sentence loops
+
+C2 on, run 1 scored 22% because the model added an ATT&CK column to the IOC table
+and then repeated "It is T1078.003 is not the right technique…" for 28 seconds.
+**Auto-continue then carried on with the loop**, so the self-check made it worse.
+It was the second loop of this kind (also C1 off, run 2, earlier on 26 Dec). The loop
+check only looked for short patterns (up to 20 characters) repeated 25 times in a
+row, so a repeated sentence with other text between the copies got through.
+
+**Fix:** `answer_health.find_repeated_sentence()` stops an answer when one sentence
+(at least 30 characters, ignoring markdown) appears 6 or more times in the last
+3,000 characters. The stream checks it every 40 tokens, and a stopped loop is never
+auto-continued. **Checked against every answer I had saved (about 70 real Fortis
+answers): it flags exactly the two loops and nothing else.** There are 5 new tests
+(**348 in total**), including the real loop text and a normal IOC table that repeats
+short cells many times.

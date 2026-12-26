@@ -1,0 +1,38 @@
+Based on the provided incident report excerpts, the Cerber ransomware infection on Stewie-PC demonstrates a clear progression through the MITRE ATT&CK framework. The evidence is derived from the packet capture analysis, specifically the drive-by download mechanism, the execution of encoded payloads, and the subsequent C2 beaconing.
+
+Here is the mapping of observed behaviors to specific MITRE ATT&CK techniques, supported by the report evidence:
+
+### 1. Initial Access: Exploit Public-Facing Application
+*   **Technique ID:** `TA0003`
+*   **Evidence:** The report explicitly states in Section 4 (Analysis) that the infection was a **"drive-by download"** triggered by a compromised website (`www[.]homeimprovement[.]com`). The site contained an injected script (the "gate") that loaded a hidden iframe pointing to an exploit kit (`tyu[.]benme[.]com`).
+*   **Specifics:** The exploit kit targeted a known vulnerability in **Adobe Flash Player 19.0.0.185** (Section 2: Affected system). The report notes, "No user action was needed beyond normal browsing," confirming the use of an exploit against a public-facing application (Flash) to gain initial access.
+*   **Framework Reference:** MITRE ATT&CK `TA0003` (Exploit Public-Facing Application).
+
+### 2. Execution: Encoded File Download
+*   **Technique ID:** `TA0004`
+*   **Evidence:** Section 4 (Analysis) under "Payloads" details the delivery of three executable files from the exploit kit. Crucially, the report notes that these files were **"delivered encoded"** and did not start with a normal Windows executable header ("MZ").
+*   **Specifics:** The encoded nature of the files (bytes `3d 7c 69 7e` instead of `4d 5a`) indicates the adversary used encoding to evade detection by signature-based antivirus software or heuristic analysis. This matches the "Encoded File" sub-technique.
+*   **Framework Reference:** MITRE ATT&CK `TA0004` (Encoded File).
+
+### 3. Command and Control: Establish Command and Control Communications
+*   **Technique ID:** `TA0006`
+*   **Evidence:** Section 5 (What is observed) and the Timeline (Section 3) describe the host sending **"distinctive UDP beacon"** traffic.
+*   **Specifics:** The report identifies a pattern of "1,152 one-way packets to 576 sequential addresses on port 6892" (UDP port 6892 is often used for DDoS or C2). This behavior confirms the establishment of a persistent communication channel between the compromised host and the attacker's infrastructure (Cerber's Tor-hosted payment gateway).
+*   **Framework Reference:** MITRE ATT&CK `TA0006` (Establish Command and Control Communications).
+
+### 4. Impact: Data Encrytion (Inferred)
+*   **Technique ID:** `TA0007`
+*   **Evidence:** While the report explicitly states in Section 5 that **"file encryption itself... [was] Not observed"** and that evidence from the host (memory, disk) is needed to prove it, the presence of the **"Cerber Decryptor"** ransom page with Bitcoin payment instructions strongly implies this stage has been reached or is imminent.
+*   **Specifics:** The behavioral sequence (beaconing -> wallet lookup -> ransom page) is the standard TTP for Cerber ransomware to encrypt data before displaying the ransom note.
+*   **Framework Reference:** MITRE ATT&CK `TA0007` (Data Encrypted for Impact). *Note: Attribution is based on the specific behavior of the Cerber family and the presence of the ransom page, though direct file modification was not captured in the packet log.*
+
+### Summary of Findings
+| Technique | ID | Evidence Source | Severity |
+| :--- | :--- | :--- | :--- |
+| **Exploit Public-Facing Application** | `TA0003` | Drive-by download via Flash exploit on `tyu[.]benme[.]com`. | **Critical** |
+| **Encoded File** | `TA0004` | Executables delivered without MZ header, using custom encoding. | **High** |
+| **Establish Command and Control** | `TA0006` | UDP beaconing to sequential IP ranges on port 6892. | **High** |
+| **Data Encrypted for Impact** | `TA0007` | Inferred from "Cerber Decryptor" page and ransom demand. | **Critical** |
+
+**Recommendation:**
+Per **NIST SP 800-53 IR-6**, the incident response team must immediately isolate Stewie-PC to prevent lateral movement and data exfiltration. Further investigation (memory dump, disk forensics) is required to confirm `TA0007` and identify the specific files encrypted, as the packet capture alone does not show the file system changes. Additionally, per **ISO/IEC 27001 A.5.28**, ensure all evidence (packet captures, logs) is preserved for potential legal action.

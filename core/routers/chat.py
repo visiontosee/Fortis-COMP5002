@@ -154,6 +154,10 @@ async def chat_stream_endpoint(req: ChatRequest):
                     if answer_health.find_loop("".join(acc[-200:])):
                         stopped_for_loop = True
                         break
+                    # longer, sentence-level loops: checked every 40 tokens (it reads more text)
+                    if len(acc) % 40 == 0 and answer_health.find_repeated_sentence("".join(acc[-1200:])):
+                        stopped_for_loop = True
+                        break
             except RuntimeError:
                 if not continuations:
                     raise

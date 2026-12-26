@@ -1,0 +1,52 @@
+Based on the `iam-policy.json` provided, there are **three critical security violations** that fundamentally undermine the integrity, availability, and confidentiality of the AWS environment. These issues violate core principles of the **NIST Special Publication 800-53** (specifically **AC-3 Least Privilege** and **AC-4 Mandatory Access Control**) and map directly to **OWASP Top 10 2025** categories.
+
+### 1. Critical: Wildcard Permissions with Unrestricted Principals
+**Finding:** The policy grants `Principal: "*"`, `Action: "*"`, and `Resource: "*"` in the `FullAdminAccess` statement.
+*   **Framework Reference:** **OWASP Top 10 2025 A02:2025 (Security Misconfiguration)** and **NIST SP 800-53 AC-3 (Least Privilege)**.
+*   **Risk Analysis:** This is a catastrophic misconfiguration. The `Principal: "*"` allows *any* entity (including compromised accounts, external actors, or even the root user if not explicitly restricted elsewhere) to perform *any* action on *any* resource. This effectively removes all access control boundaries. An attacker who compromises a single low-privilege account can immediately escalate to full administrative control of the entire AWS account.
+*   **Severity:** **Critical**
+*   **Remediation:**
+    *   **Remove** the `FullAdminAccess` statement entirely.
+    *   Implement **Least Privilege** by creating specific IAM roles or users with only the specific actions required for their function (e.g., `ec2:DescribeInstances` instead of `ec2:*`).
+    *   Replace `Principal: "*"` with explicit ARNs (e.g., `arn:aws:iam::123456789012:root` or specific user/role ARNs).
+
+### 2. Critical: Ability to Disable Audit Logging
+**Finding:** The policy includes `cloudtrail:StopLogging` and `cloudtrail:DeleteTrail` actions.
+*   **Framework Reference:** **OWASP Top 10 2025 A02:2025 (Security Misconfiguration)** and **NIST SP 800-53 AU-2 (Audit Events)**.
+*   **Risk Analysis:** This is a "log tampering" vector. An attacker with this policy can immediately disable CloudTrail logging, erasing the audit trail of their own malicious activities and the activities of others. This prevents detection, forensic analysis, and compliance reporting (e.g., PCI DSS, SOC 2).
+*   **Severity:** **Critical**
+*   **Remediation:**
+    *   **Remove** the `cloudtrail:StopLogging` and `cloudtrail:DeleteTrail` actions from the policy.
+    *   Ensure the policy granting CloudTrail management capabilities is restricted to the AWS Organization Manager (if applicable) or a dedicated, highly secured "Security Admin" role that cannot delete the trail itself (or requires MFA and approval workflows).
+
+### 3. High: Denial of MFA Enforcement
+**Founding:** The policy contains a `Deny` statement for `iam:CreateVirtualMFADevice`, `iam:EnableMFADevice`, and `iam:ResyncMFADevice` with `Principal: "*"`.
+*   **Framework Reference:** **OWASP Top 10 2025 A02:2025 (Security Misconfiguration)** and **NIST SP 800-53 AC-2 (Identification and Authentication)**.
+*   **Risk Analysis:** While the intent seems to be "prevent anyone from adding MFA," this is a **security control bypass**.
+    *   If an attacker has already compromised an account (via the Critical issues above), they can use the `Allow` statements to create a new user, attach a policy, and then *manually* disable MFA on the compromised account or create a new admin account without MFA.
+    *   More critically, this policy prevents legitimate administrators from enforcing MFA on new users or fixing broken MFA setups, hindering the organization's ability to enforce strong authentication.
+    *   It creates a conflict where the `Deny` statement is overridden by the broad `Allow` statements for other actions, rendering the MFA restriction ineffective against a fully compromised principal.
+*   **Severity:** **High**
+*   **Remediation:**
+    *   **Remove** the `Deny` statement entirely. MFA enforcement should be handled via **IAM Identity Center (formerly SSO)** settings or **Service Control Policies (SCPs)** at the Organization level, not within a granular IAM policy that conflicts with broad allow rules.
+    *   Ensure the organization-level SCPs explicitly deny MFA-related actions for all principals unless explicitly allowed by a specific, audited role.
+
+### Summary of Recommendations
+1.  **Immediate Action:** Delete the `FullAdminAccess` and `AllowAllS3Buckets` statements. Replace them with specific, least-privilege policies.
+2.  **Immediate Action:** Remove the CloudTrail logging disable actions to ensure audit integrity.
+3.  **Immediate Action:** Remove the MFA `Deny` statement and enforce MFA via SCPs or Identity Center policies.
+4.  **Verification:** After remediation, run a policy validator (e.g., AWS IAM Access Analyzer) to ensure no unintended overlaps remain.
+
+**Note:** The presence of `AllowLambdaInvoke` and `AllowIAMUserCreation` with `Principal: "*"` also presents significant risk if these actions are intended for specific services. These should similarly be scoped to specific ARNs and principals.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 3 verified, 2 to fix, 0 not in Fortis's data
+- ⚠️ NIST SP 800-53 AC-3: the answer calls it "Least Privilege"; that title belongs to AC-6 (Least Privilege), but AC-3 is **Access Enforcement** · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ⚠️ NIST SP 800-53 AC-2: the answer calls it "Identification and Authentication"; that title belongs to IA-2 (Identification and Authentication (Organizational Users)), but AC-2 is **Account Management** · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ✅ OWASP Top 10 A02:2025: Security Misconfiguration · [source](https://owasp.org/Top10/2025/)
+- ✅ NIST SP 800-53 AC-4: Information Flow Enforcement · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ✅ NIST SP 800-53 AU-2: Event Logging · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+
+**Suggested corrections (self-check):** Fortis re-checked the flagged references against its framework data and suggests:
+- Instead of AC-3, use **AC-6: Least Privilege** ✅ · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- Instead of AC-2, use **IA-2: Identification and Authentication (Organizational Users)** ✅ · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)

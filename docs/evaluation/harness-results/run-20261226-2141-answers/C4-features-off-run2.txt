@@ -1,0 +1,67 @@
+Based on the packet capture analysis and incident report provided, the Cerber ransomware infection on **Stewie-PC** represents a confirmed compromise requiring immediate containment, eradication, and recovery. The evidence confirms a drive-by download via an exploit kit targeting outdated Flash Player, followed by the deployment of the Cerber ransomware (identified by the "Cerber Decryptor" page, Bitcoin wallet lookup, and distinctive UDP beaconing on port 6892).
+
+Here are the immediate incident response steps, mapped to specific NIST SP 800-53 Rev. 5 and CIS Controls.
+
+### 1. Immediate Containment (Stop the Lateral Movement)
+The malware is actively beaconing to hundreds of sequential IP addresses on UDP port 6892. This indicates active C2 communication and potential lateral movement attempts.
+
+*   **Action:** Isolate the host **Stewie-PC (172.16.4[.]193)** from the network immediately. Disconnect the physical Ethernet cable or disable the switch port to prevent the malware from beaconing further or communicating with the C2 server.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5 IR-4:** "Containment... includes... isolation of affected systems."
+    *   **CIS Control 17:** "Establish a program to develop and maintain an incident response capability... to quickly respond to attacks."
+
+### 2. Evidence Preservation and Forensic Analysis
+Before attempting to wipe or reboot the machine, you must preserve the volatile state of the system to answer the "Open questions" identified in the report (e.g., what the 500 kB payload does, which files were encrypted).
+
+*   **Action:**
+    1.  **Create a Forensic Image:** Create a bit-for-bit disk image of the affected drive. Do not write to the original drive.
+    2.  **Capture Volatile Memory:** Dump the RAM to capture the running process list, network connections, and potentially the encrypted file list if the encryption process was interrupted.
+    3.  **Preserve Logs:** Save Windows Event Logs, IE history, and any browser cache related to the exploit kit (`tyu.benme.com`) and the ransom portal.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5 IR-4:** "Detection and analysis... requires preserving evidence."
+    *   **NIST SP 800-53 Rev. 5 IR-6:** "Reporting... providing the incident reporting information as defined." (Ensure the image is tagged with the incident ID and timestamp).
+
+### 3. Analysis and Triage (Answering Open Questions)
+The report explicitly lists three open questions that must be resolved before remediation is complete.
+
+*   **Action:** Analyze the forensic image to determine:
+    *   **File Scope:** Identify all files encrypted by Cerber (typically `.cerber`, `.locked`, or specific extensions depending on the variant). Check if file shares (SMB) were encrypted, as Cerber often targets network drives.
+    *   **Payload Function:** Analyze the 500 kB payload (Frame 3969) to determine if it is a dropper, a secondary ransomware module, or a data exfiltration tool.
+    *   **Persistence:** Check for registry keys, scheduled tasks, or startup folder entries added by the malware to ensure it survives a reboot.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5 IR-4:** "Analysis... includes determining the scope and impact of the incident."
+
+### 4. Eradication
+Once the scope is known, the infected system must be cleaned.
+
+*   **Action:**
+    *   **Do not attempt to remove the malware manually** on an infected Windows 7 system with IE11 and outdated Flash, as the environment is unstable and the malware may have rootkit components.
+    *   **Re-image the Host:** Wipe the disk and restore from a known-good, clean backup image. If no clean backup exists, the host must be rebuilt from scratch.
+    *   **Patch the Vulnerability:** Update Adobe Flash Player to the latest version and disable Flash Player in Internet Explorer (or replace IE with a modern browser) to prevent the specific RIG exploit kit vector used in this incident.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5 IR-4:** "Eradication... includes removing the cause of the incident."
+    *   **CIS Control 17:** "Remediation... includes removing the cause of the incident."
+
+### 5. Recovery and Validation
+*   **Action:**
+    *   Deploy the re-imaged host to a secure network segment.
+    *   Verify that no malicious files or keys remain.
+    *   Restore data from the clean backup.
+    *   **Crucial:** Do not trust the restored data if it was encrypted by Cerber. If the ransomware encrypted files on the disk, the backup must be verified as clean before restoration. If the backup was taken *after* the infection, it is also compromised.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5 IR-4:** "Recovery... includes restoring systems to normal operation."
+
+### 6. Reporting and Post-Incident Review
+*   **Action:**
+    *   Document the timeline, the exploit vector (Flash Player 19.0.0.185), and the C2 infrastructure.
+    *   Report the incident to the designated authorities (internal IR team and external partners if required by contract).
+    *   Conduct a root cause analysis (RCA) to address why the endpoint was running an unpatched Flash Player and why the network segmentation allowed the beacon to reach hundreds of IPs.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5 IR-8:** "Review and update the incident response plan annually."
+    *   **NIST SP 800-53 Rev. 5 IR-6:** "Report incidents to designated authorities."
+
+### Summary of Severity
+*   **Severity:** **Critical**
+*   **Justification:** Active ransomware infection with confirmed C2 communication, potential data encryption, and a compromised endpoint that poses a risk to the entire network segment. Immediate isolation is required to prevent lateral spread.
+
+**Next Step:** Isolate **Stewie-PC** immediately and initiate the forensic imaging process while preserving the network connection to the C2 server for potential takedown requests.

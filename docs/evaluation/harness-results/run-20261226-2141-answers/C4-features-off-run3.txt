@@ -1,0 +1,65 @@
+Based on the packet capture analysis and incident report provided, the organization is facing an active **Cerber ransomware infection** on a Windows 7 workstation (Stewie-PC). The attack vector was a drive-by download via a compromised website exploiting an outdated Adobe Flash Player.
+
+As your cybersecurity consultant, I must immediately pivot from analysis to containment and remediation. The presence of a UDP beacon to sequential IPs and a hardcoded Bitcoin wallet indicates the malware is actively communicating with its command-and-control (C2) infrastructure.
+
+Here are the immediate incident response steps, mapped to specific NIST SP 800-53 Rev. 5 and CIS Controls.
+
+### 1. Immediate Containment (Stop the Lateral Movement)
+**Action:** Isolate the infected host (Stewie-PC) from the network immediately.
+*   **Specifics:** Disconnect the physical Ethernet cable or disable the network interface card (NIC) on the host. Do not attempt to reboot the machine yet, as this may trigger the malware to wipe data or encrypt files further.
+*   **Framework Reference:** **NIST SP 800-53 Rev. 5, IR-4 (Incident Handling Capability - Containment)**.
+    *   *Rationale:* The report notes the malware is sending UDP beacons to hundreds of sequential IPs. Keeping the host connected allows the C2 to receive commands, potentially initiate file encryption, or facilitate lateral movement to other hosts on the 172.16.4.x subnet.
+*   **Severity:** **Critical**
+    *   *Justification:* Failure to isolate the host results in continued data exfiltration or encryption of additional assets.
+
+### 2. Evidence Preservation & Forensic Isolation
+**Action:** Once isolated, preserve volatile memory and disk images before attempting remediation.
+*   **Specifics:**
+    1.  Capture a memory dump (RAM) of Stewie-PC to identify active processes, loaded DLLs, and the current state of the Cerber payload.
+    2.  Create a forensic disk image of the affected drive.
+    3.  Do **not** run antivirus scans or attempt to remove the malware manually on the live system. This can alter memory states and destroy forensic integrity.
+*   **Framework Reference:** **NIST SP 800-53 Rev. 5, IR-4 (Incident Handling Capability - Detection and Analysis)**.
+    *   *Rationale:* The report identifies specific IOCs (Indicators of Compromise) including the Bitcoin wallet `17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt` and the beacon port `6892`. Forensic analysis is required to confirm which files were encrypted (as the report notes encryption was not directly observed in the packet capture) and to determine the scope of the breach.
+*   **Severity:** **High**
+    *   *Justification:* Without forensic evidence, you cannot quantify the data loss, which is required for regulatory reporting and insurance claims.
+
+### 3. Threat Intelligence & IOC Dissemination
+**Action:** Update the organization's security monitoring systems with the identified IOCs.
+*   **Specifics:**
+    *   Add the malicious domains (`tyu.benme.com`, `retrotip.visionurbana.com.ve`, `www.homeimprovement.com`), IPs, and the Bitcoin wallet address to the firewall, DNS sinkhole, and SIEM.
+    *   Block outbound traffic to port `6892`.
+    *   Block the specific exploit kit URL parameters associated with the RIG exploit kit.
+*   **Framework Reference:** **CIS Controls v8.1, CIS-17 (Incident Response Capability)**.
+    *   *Rationale:* The CIS Control requires a program to detect and respond to attacks. Disseminating IOCs ensures that if the same compromised site is visited by other users, the exploit kit is blocked before infection occurs.
+*   **Severity:** **High**
+    *   *Justification:* The report confirms the attack was a "drive-by download." Blocking the entry vectors is the most effective way to prevent recurrence on this host or others.
+
+### 4. Incident Reporting & Notification
+**Action:** Initiate the formal incident response process and notify stakeholders.
+*   **Specifics:**
+    *   Document the timeline, IOCs, and impact assessment (pending forensic confirmation of encrypted files).
+    *   Notify the Incident Response Team (IRT) and senior management.
+    *   If the organization is subject to regulations (e.g., GDPR, HIPAA, PCI DSS), prepare a notification plan based on the data types potentially encrypted.
+*   **Framework Reference:** **NIST SP 800-53 Rev. 5, IR-6 (Incident Reporting)**.
+    *   *Rationale:* Personnel must report suspected incidents within the required time period. The report explicitly states the host is "compromised," triggering the mandatory reporting obligation.
+*   **Severity:** **Critical**
+    *   *Justification:* Delayed reporting can lead to regulatory fines and reputational damage. The "Open questions" in the report (e.g., "Which files were encrypted?") must be answered before external notification to ensure accuracy.
+
+### 5. Recovery & Remediation Planning
+**Action:** Develop a recovery plan based on the forensic findings.
+*   **Specifics:**
+    *   **Do not** attempt to clean the infected Windows 7 machine. Cerber ransomware is complex and often leaves rootkits or modifies system files that are difficult to remove without wiping.
+    *   **Recovery Strategy:** Re-image the Stewie-PC from a known-good backup. If no clean backup exists, the host must be replaced.
+    *   **Patch Management:** Immediately update Adobe Flash Player and all other vulnerable software on the network. The report highlights Flash Player 19.0.0.185 as the primary vulnerability.
+*   **Framework Reference:** **NIST SP 800-53 Rev. 5, IR-4 (Incident Handling Capability - Recovery)**.
+    *   *Rationale:* The incident handling capability includes "recovery." The report notes that file encryption was not observed in the traffic; however, the ransom page implies it. Recovery must be based on the assumption that data may be lost until forensic verification confirms otherwise.
+*   **Severity:** **High**
+    *   *Justification:* Attempting to clean an infected system often leads to data loss. The root cause (unpatched Flash Player) must be addressed to prevent recurrence.
+
+### Summary of Open Questions to Address
+Per the incident report, the following must be resolved before closing the case:
+1.  **File Scope:** Confirm exactly which files were encrypted (requires forensic disk analysis).
+2.  **Lateral Movement:** Verify if the `spotsbill.com` check-in or other IOCs indicate the malware has moved to other hosts.
+3.  **Secondary Payload:** Investigate the purpose of the 500 kB payload mentioned in the capture, as its function is currently unknown.
+
+**Next Step:** Execute **Containment** (Step 1) immediately. All other steps depend on the host being offline to preserve evidence.

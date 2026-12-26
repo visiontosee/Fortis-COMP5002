@@ -1,0 +1,75 @@
+Based on the `iam-policy.json` excerpts provided, the IAM policy configuration presents **Critical** and **High** severity security issues. The policy grants excessive privileges to unauthenticated principals (`*`) and explicitly disables Multi-Factor Authentication (MFA), creating a massive attack surface for privilege escalation and lateral movement.
+
+Here is the detailed assessment:
+
+### 1. Critical Severity: Unrestricted Wildcard Permissions
+**Finding:** The policy grants `Action: "*"` to the principal `"Principal": "*"` in the `FullAdminAccess` statement.
+*   **Evidence:** `[iam-policy.json — chunk 0]`, `Sid: "FullAdminAccess"`.
+*   **Framework Reference:** **OWASP Top 10:2025 A02:2025 (Security Misconfiguration)**.
+*   **Analysis:** This statement effectively grants full administrative control over the entire AWS account to any entity (including anonymous actors or compromised credentials from other accounts). It violates the principle of least privilege. If an attacker obtains a single valid credential (or exploits a vulnerability to inject this policy), they gain complete control over EC2, RDS, S3, IAM, and Lambda.
+*   **Remediation:**
+    *   **Remove** the `FullAdminAccess` statement entirely.
+    *   Replace it with specific, granular policies that map to job functions (e.g., `AdministratorAccess` for admins, `S3FullAccess` for data owners, `LambdaFullAccess` for serverless functions).
+    *   Ensure all `Principal` fields are replaced with specific IAM users, roles, or service principals using ARNs (e.g., `arn:aws:iam::123456789012:root` or specific user ARNs), never `*`.
+
+### 2. Critical Severity: Disabled Multi-Factor Authentication (MFA)
+**Finding:** The policy explicitly denies MFA setup for all principals.
+*   **Evidence:** `[iam-policy.json — chunk 0]`, `Sid: "DenyMFASetup"`.
+*   **Framework Reference:** **OWASP Top 10:2025 A02:2025 (Security Misconfiguration)** and **NIST CSF PR.AC-5 (Access Control: Enforce MFA)**.
+*   **Analysis:** By denying `iam:CreateVirtualMFADevice`, `iam:EnableMFADevice`, and `iam:ResyncMFADevice` to `*`, the policy prevents any user from enabling MFA on their own accounts. This is a critical control failure. If a user's password is compromised, the attacker can immediately assume that identity without a second factor. Furthermore, this policy likely prevents the organization from enforcing MFA on new accounts created by other principals.
+*   **Remediation:**
+    *   **Delete** the `DenyMFASetup` statement immediately.
+    *   Implement a policy that *requires* MFA for privileged actions (e.g., `iam:CreateAccessKey`, `iam:CreateUser`) or enforce MFA at the account level via AWS Organizations SCPs (Service Control Policies) which take precedence over inline policies.
+    *   Ensure the `Deny` effect is removed to allow standard MFA enforcement mechanisms to function.
+
+### 3. High Severity: Global S3 Access Without Resource Constraints
+**Finding:** The policy grants broad S3 access to the root principal.
+*   **Evidence:** `[iam-policy.json — chunk 0]`, `Sid: "AllowAllS3Buckets"`.
+*   **Framework Reference:** **OWASP Top 10:2025 A02:2025 (Security Misconfiguration)**.
+*   **Analysis:** Granting `s3:*` actions to `arn:aws:iam::*:root` allows the root account (or any account with this policy attached) to read, write, and delete objects in *all* S3 buckets in the account. This includes potentially sensitive data in unrelated buckets. It also allows the deletion of buckets containing critical data.
+*   **Remediation:**
+    *   Replace `Resource: "*"` with specific bucket ARNs (e.g., `arn:aws:s3:::my-app-bucket/*`).
+    *   If access to multiple buckets is required, use a policy that lists specific bucket ARNs rather than using the wildcard `*`.
+    *   Consider using IAM Access Analyzer to identify which buckets actually need access and restrict permissions accordingly.
+
+### 4. High Severity: Ability to Disable Logging
+**Finding:** The policy grants the ability to stop CloudTrail logging.
+*   **Evidence:** `[iam-policy.json — chunk 0]`, `Sid: "AllowCloudTrailWrite"`.
+*   **Framework Reference:** **OWASP Top 10:2025 A02:2025 (Security Misconfiguration)** and **NIST CSF DE.CM-1 (Detection: Monitor and Detect)**.
+*   **Analysis:** The ability to `cloudtrail:StopLogging` and `cloudtrail:DeleteTrail` allows an attacker to erase their own digital footprint. This destroys the audit trail necessary for incident response and compliance reporting.
+*   **Remediation:**
+    *   **Remove** the `AllowCloudTrailWrite` statement.
+    *   Ensure CloudTrail logging is enabled at the account level via an SCP (Service Control Policy) that explicitly denies `cloudtrail:StopLogging` and `cloudtrail:DeleteTrail` to all principals.
+    *   Enable CloudTrail Management Events to monitor attempts to disable logging.
+
+### 5. Medium Severity: Overly Permissive Lambda and IAM Creation
+**Finding:** Unrestricted Lambda invocation and user creation.
+*   **Evidence:** `[iam-policy.json — chunk 0]`, `Sid: "AllowLambdaInvoke"`, `Sid: "AllowIAMUserCreation"`.
+*   **Framework Reference:** **OWASP Top 10:2025 A01:2025 (Broken Access Control)**.
+*   **Analysis:**
+    *   `lambda:InvokeFunction` on `*` allows any user to trigger any Lambda function, potentially executing malicious code or exfiltrating data.
+    *   `iam:CreateUser` and `iam:CreateAccessKey` on `*` allows any user to create new identities and credentials, leading to credential stuffing or lateral movement.
+*   **Remediation:**
+    *   Restrict `lambda:InvokeFunction` to specific Lambda function ARNs and specific principals (e.g., `arn:aws:iam::123456789012:role/MyAppRole`).
+    *   Restrict `iam:CreateUser` and `iam:CreateAccessKey` to specific IAM users or roles that are authorized to manage identities, not `*`.
+
+### Summary of Remediation Steps
+1.  **Immediate Action:** Remove the `DenyMFASetup` statement to allow MFA enforcement.
+2.  **Policy Rewrite:** Replace the `FullAdminAccess` wildcard policy with a granular, role-based policy set.
+3.  **Resource Binding:** Replace all `Resource: "*"` statements with specific ARNs for S3 buckets, Lambda functions, and IAM resources.
+4.  **Logging Protection:** Remove the ability to stop/delete CloudTrail logs via an SCP or a restrictive inline policy.
+
+This configuration represents a "blast radius" scenario where a single compromised credential results in total account compromise. Immediate remediation is required to align with **OWASP Top 10:2025 A02:2025** and **NIST CSF**.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 2 verified, 2 to fix, 2 not in Fortis's data
+- ⚠️ NIST SP 800-53 AC-5: the answer calls it "Access Control: Enforce MFA", but AC-5 is **Separation of Duties** · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ⚠️ NIST CSF DE.CM: the answer calls it "Detection: Monitor and Detect", but DE.CM is **Continuous Monitoring** · [source](https://www.nist.gov/cyberframework)
+- ❓ NIST SP 800-53 CM-1: not in Fortis's data, so it can't be checked here
+- ❓ NIST CSF PR.AC: not in Fortis's data, so it can't be checked here
+- ✅ OWASP Top 10 A02:2025: Security Misconfiguration · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A01:2025: Broken Access Control · [source](https://owasp.org/Top10/2025/)
+
+**Suggested corrections (self-check):** Fortis re-checked the flagged references against its framework data and suggests:
+- Keep AC-5, but its title is **Separation of Duties** ✅ · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- Keep DE.CM, but its title is **Continuous Monitoring** ✅ · [source](https://www.nist.gov/cyberframework)

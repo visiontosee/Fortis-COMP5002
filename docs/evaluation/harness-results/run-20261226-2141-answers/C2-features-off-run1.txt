@@ -1,0 +1,114 @@
+Based on the provided incident report excerpts, here is the comprehensive list of Indicators of Compromise (IoCs) grouped by type, mapped to relevant cybersecurity frameworks and MITRE ATT&CK techniques.
+
+### **Indicator of Compromise (IoC) List**
+
+#### **1. Network Indicators (Network Traffic & Beacons)**
+These indicators represent the network signatures used for communication between the compromised host and the attacker's infrastructure.
+
+*   **UDP Beacon Pattern:**
+    *   **Description:** One-way UDP packets sent to port **6892** targeting sequential IP ranges: `90.2.1.0/27`, `90.3.1.0/27`, and `91.239.24.0/23`.
+    *   **Observation:** The report notes 1,152 one-way packets sent to 576 sequential addresses within a short timeframe (Frame 5168).
+    *   **Framework Mapping:**
+        *   **NIST CSF DE.CM:** This represents the detection of anomalous network behavior (beaconing) rather than standard traffic.
+        *   **NIST CSF DE.AE:** The analysis of these packets characterizes the event as a Cerber ransomware infection.
+        *   **NIST 800-53 AU-6:** Requires the review of audit records (network logs) to identify this unusual activity.
+    *   **MITRE ATT&CK Mapping:**
+        *   **Tactic:** Reconnaissance / Command and Control
+        *   **Technique:** **T1571.001** (Network Service Discovery) or **T1573** (Exfiltration Over Non-Standard Port) depending on the specific phase of the beacon (C2 vs. data exfil). Given the context of "check-in," it aligns with **T1573** (Command and Control Protocol: UDP).
+
+*   **Bitcoin Wallet Lookup:**
+    *   **Description:** HTTP request to `api.blockcypher.com` to query the wallet address `17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt`.
+    *   **Purpose:** To retrieve the current Tor-gateway URL associated with the wallet address, allowing the ransomware to update its payment link.
+    *   **Framework Mapping:**
+        *   **NIST CSF DE.AE:** Characterization of the incident involves understanding the C2 mechanism.
+    *   **MITRE ATT&CK Mapping:**
+        *   **Tactic:** Command and Control
+        *   **Technique:** **T1071.001** (Application Layer Protocol: HTTP) or **T1098** (Cryptographic Weakness: Hard-coded credentials/wallets).
+
+#### **2. Domain & IP Indicators (Infrastructure)**
+These are the endpoints and gateways identified in the traffic analysis.
+
+*   **Compromised Entry Point:**
+    *   **Indicator:** `www.homeimprovement.com` (IP: `104.28.18.74`)
+    *   **Role:** The initial compromised website visited via Bing search.
+    *   **Framework Mapping:**
+        *   **NIST CSF PR.AC:** Relates to the compromise of an asset (the workstation) via a malicious external resource.
+    *   **MITRE ATT&CK Mapping:**
+        *   **Tactic:** Initial Access
+        *   **Technique:** **T1566.001** (Phishing: Spearphishing Attachment) or **T1189** (Exploitation: Drive-by Compromise). The report explicitly states "drive-by download."
+
+*   **Exploit Kit Gate:**
+    *   **Indicator:** `/engine/classes/js/dle_js.js` (URL path) hosted on `retrotip.visionurbana.com.ve` (IP: `139.59.160.143`).
+    *   **Role:** Injected script that writes a hidden iframe to the victim's browser.
+    *   **Framework Mapping:**
+        *   **NIST CSF DE.AE:** Analysis of the injection mechanism.
+    *   **MITRE ATT&CK Mapping:**
+        *   **Tactic:** Execution
+        *   **Technique:** **T1059.001** (File and Directory Discovery) or **T1053.005** (Scripting: JavaScript).
+
+*   **Exploit Kit Landing Page:**
+    *   **Indicator:** `tyu.benme.com` (IP: `194.87.234.129`)
+    *   **Role:** The exploit kit server hosting the RIG kit and delivering Flash exploits.
+    *   **Framework Mapping:**
+        *   **NIST CSF DE.CM:** Monitoring for connections to known malicious infrastructure.
+    *   **MITRE ATT&CK Mapping:**
+        *   **Tactic:** Execution
+        *   **Technique:** **T1204.001** (Exploitation: Drive-by Compromise) or **T1190** (Exploitation: Exploit Code Execution).
+
+*   **Ransom Payment Gateway:**
+    *   **Indicator:** `p27dokhpz2n7nvgr.1jw2lx.top` (IP: `198.105.121.50`)
+    *   **Role:** Tor-hosted payment site accessed after the wallet lookup.
+    *   **Framework Mapping:**
+        *   **NIST CSF DE.AE:** Characterization of the ransomware's operational flow.
+    *   **MITRE ATT&CK Mapping:**
+        *   **Tactic:** Impact
+        *   **Technique:** **T1486** (Data Encrypted for Impact) - inferred from the "Cerber Decryptor" page, though the encryption itself was not observed in the packet capture.
+
+*   **Post-Infection Check-in:**
+    *   **Indicator:** `spotsbill.com` (IP: `5.188.223.104`)
+    *   **Role:** Used for post-infection verification; purpose remains unconfirmed in the report.
+    *   **Framework Mapping:**
+        *   **NIST CSF DE.CM:** Monitoring for unknown outbound connections.
+    *   **MITRE ATT&CK Mapping:**
+        *   **Tactic:** Command and Control
+        *   **Technique:** **T1071** (Application Layer Protocol: HTTP/HTTPS) or **T1571** (Network Service Discovery).
+
+#### **3. File & Artifact Indicators (Host-Based)**
+These are artifacts found on the compromised host (`Stewie-PC`).
+
+*   **Encoded Executables:**
+    *   **Indicator:** Two files of `165,376 bytes` and one file of `500,096 bytes` delivered from `tyu.benme.com`.
+    *   **Characteristics:**
+        *   **Header:** Do not start with the standard Windows MZ header (`4d 5a`); start with `3d 7c 69 7e`.
+        *   **State:** Encoded (obfuscated), meaning their hashes do not match known malware databases at the time of capture.
+    *   **Framework Mapping:**
+        *   **NIST CSF DE.AE:** Analysis of the payload to confirm malware family (Cerber).
+    *   **MITRE ATT&CK Mapping:**
+        *   **Tactic:** Execution
+        *   **Technique:** **T1204.001** (Exploitation: Drive-by Compromise) or **T1059** (File and Directory Discovery).
+
+*   **Hard-coded Wallet Address:**
+    *   **Indicator:** `17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt`
+    *   **Location:** Hard-coded within the malware payload or C2 logic.
+    *   **Framework Mapping:**
+        *   **NIST 800-53 SC-7:** Protection of Information in System Components (hard-coded credentials).
+    *   **MITRE ATT&CK Mapping:**
+        *   **Tactic:** Command and Control
+        *   **Technique:** **T1098** (Cryptographic Weakness: Hard-coded credentials/wallets).
+
+#### **4. Behavioral Indicators (Inferred)**
+While not directly observed in the packet capture, these are inferred from the traffic patterns and page content.
+
+*   **Ransomware Encryption:**
+    *   **Indicator:** The presence of the "Cerber Decryptor" page and the specific UDP beacon pattern strongly implies file encryption occurred.
+    *   **Limitation:** The report explicitly states: "Not observed: file encryption itself."
+    *   **Framework Mapping:**
+        *   **NIST CSF DE.AE:** The incident is characterized as a ransomware event, triggering the need for containment and eradication.
+    *   **MITRE ATT&CK Mapping:**
+        *   **Tactic:** Impact
+        *   **Technique:** **T1486** (Data Encrypted for Impact).
+
+### **
+
+---
+⚠️ **Fortis note:** this answer was cut off because it reached the maximum answer length, so some findings or fixes may be missing. Ask Fortis to continue, or ask about one part at a time.

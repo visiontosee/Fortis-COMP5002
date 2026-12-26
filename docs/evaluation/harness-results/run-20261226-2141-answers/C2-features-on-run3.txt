@@ -1,0 +1,77 @@
+Based on the provided incident report excerpts, here is the comprehensive list of Indicators of Compromise (IoCs) grouped by type, mapped to relevant MITRE ATT&CK techniques and frameworks.
+
+### **1. Network Indicators of Compromise (IoCs)**
+These indicators represent active network traffic patterns, domains, and IP addresses observed during the capture.
+
+| Indicator | Type | Role / Description | Framework / Control Reference |
+| :--- | :--- | :--- | :--- |
+| `www[.]homeimprovement[.]com` (104.28.18.74) | Domain / IP | **Compromised Website**: The entry point where the malicious script was injected. | **MITRE ATT&CK T1189** (Drive-by Compromise): The vector for initial access. |
+| `retrotip[.]visionurbana[.]com[.]ve` (139.59.160.143) | Domain / IP | **Gate Host**: Hosted the injected script (`dle_js.js`) that created the hidden iframe. | **MITRE ATT&CK T1189**: Facilitates the drive-by delivery mechanism. |
+| `tyu[.]benme[.]com` (194.87.234.129) | Domain / IP | **Exploit Kit**: Landing page hosting the RIG exploit kit and delivering Flash exploits/executables. | **MITRE ATT&CK T1189**: Source of the exploit payload. |
+| `spotsbill[.]com` (5.188.223.104) | Domain / IP | **Post-Infection Check-in**: Used by the malware to verify infection status (purpose unconfirmed). | **MITRE ATT&CK T1071** (Application Layer Protocol): Used for C2 communication. |
+| `p27dokhpz2n7nvgr[.]1jw2lx[.]top` (198.105.121.50) | Domain / IP | **Tor Gateway**: Gateway to the Tor-hosted Cerber payment site. | **MITRE ATT&CK T1071**: Used for exfiltration/payment coordination. |
+| UDP Port **6892** (to ranges 90.2.1.0/27, 90.3.1.0/27, 91.239.24.0/23) | Network Pattern | **Cerber Beacon**: Distinctive UDP beaconing pattern used for command and control. | **MITRE ATT&CK T1071**: C2 Communication; **T1570** (Lateral Tool Transfer) if used to spread. |
+| `api[.]blockcypher[.]com` | Domain | **Wallet Lookup**: Used to query the Bitcoin wallet address for payment instructions. | **MITRE ATT&CK T1071**: C2 Communication. |
+
+### **2. File and Artifact Indicators of Compromise (IoCs)**
+These indicators represent malicious files, code signatures, or specific artifacts found on the host.
+
+| Indicator | Type | Role / Description | Framework / Control Reference |
+| :--- | :--- | :--- | :--- |
+| `/engine/classes/js/dle_js.js` | URL Path | **Gate Script**: The injected JavaScript file responsible for writing the hidden iframe. | **MITRE ATT&CK T1189**: Delivery mechanism. |
+| `17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt` | Bitcoin Address | **Hard-coded Wallet**: The specific Bitcoin wallet address hard-coded in the Cerber ransomware to receive payment. | **MITRE ATT&CK T1071**: C2 Communication. |
+| `EE7E-AD39-7D8C-080C-18BF` | String / ID | **Victim ID**: Unique identifier path on the payment portal for the specific victim. | **MITRE ATT&CK T1071**: C2 Communication. |
+| Encoded Executables (165 kB & 500 kB) | File Artifact | **Payloads**: Two identical 165 kB files and one 500 kB file delivered via the exploit kit. Notable for non-MZ headers (`3d 7c 69 7e`), indicating encoded delivery. | **MITRE ATT&CK T1059** (File and Application Types): Malicious executable; **T1105** (Ingress Tool Transfer). |
+| "Cerber Decryptor" Page | Artifact | **Ransom Page**: The web page displayed to the victim demanding payment. | **MITRE ATT&CK T1486** (Data Encrypted for Impact): The primary indicator of the ransomware's impact. |
+
+### **3. Behavioral and Configuration Indicators of Compromise (IoCs)**
+These indicators describe the specific actions and configurations that confirmed the compromise.
+
+| Indicator | Type | Role / Description | Framework / Control Reference |
+| :--- | :--- | :--- | :--- |
+| **Adobe Flash Player 19.0.0.185** | Vulnerable Software | **Exploit Vector**: The specific version of Flash Player exploited by the RIG kit. | **MITRE ATT&CK T1189**: Exploitation of vulnerability. |
+| **MSIE 7.0 User-Agent** | Configuration Artifact | **Fingerprinting**: The malware forced the browser to report an old IE7 User-Agent instead of the actual IE11, masking the user's identity. | **MITRE ATT&CK T1070** (User Environment: Credential Access): Fingerprinting/Stealth. |
+| **Hidden Iframe** | Network Artifact | **Delivery Mechanism**: The invisible iframe used to load the exploit kit without user interaction. | **MITRE ATT&CK T1189**: Drive-by Compromise. |
+| **One-way UDP Packets** | Network Pattern | **C2 Behavior**: The specific pattern of 1,152 one-way packets to sequential addresses. | **MITRE ATT&CK T1071**: C2 Communication. |
+
+### **Analysis & Attribution**
+
+*   **Tactic & Technique Mapping**:
+    *   **T1189 (Drive-by Compromise)**: Confirmed by the timeline showing the user visiting a compromised site (`www[.]homeimprovement[.]com`) which injected a script (`dle_js.js`) leading to an exploit kit (`tyu[.]benme[.]com`). No user action was required.
+    *   **T1486 (Data Encrypted for Impact)**: Confirmed by the appearance of the "Cerber Decryptor" page and the hard-coded Bitcoin wallet address, indicating the malware's intent to encrypt data (though file encryption itself was not observed in the packet capture).
+    *   **T1071 (Application Layer Protocol)**: Confirmed by the UDP beaconing on port 6892 and HTTP requests to C2 domains (`spotsbill[.]com`, `p27dokhpz2n7nvgr[.]1jw2lx[.]top`).
+    *   **T1105 (Ingress Tool Transfer)**: Confirmed by the delivery of the encoded executables from the external exploit kit to the internal host.
+
+*   **Severity Assessment**: **High**
+    *   *Justification*: The incident involves a confirmed ransomware infection (Cerber) with a hard-coded payment mechanism, active C2 communication, and the potential for data encryption (though not yet confirmed in the logs). The use of an outdated Flash Player indicates a failure in patch management, and the drive-by nature suggests a lack of perimeter defenses against compromised content.
+
+*   **Open Questions (Remediation Focus)**:
+    *   The report explicitly notes that the purpose of the **500 kB payload** is unconfirmed. This requires host analysis (memory dump, disk forensics) to determine if it is a secondary dropper, a keylogger, or a module for the ransomware.
+    *   The report notes that **file encryption** was not observed. To fully assess the risk under **GDPR Art.34** or **NIST CSF PR.AC-5**, a full filesystem scan is required to confirm if data was encrypted and what data was affected.
+
+*   **Framework Alignment**:
+    *   This incident directly violates **CIS Controls v8.1 Control 3.10** (Patch Management) due to the unpatched Flash Player.
+    *   It violates **OWASP Top 10 A05:2025** (Injection/Security Misconfiguration) regarding the compromised website allowing script injection.
+    *   It aligns with **MITRE ATT&CK T1189** for the initial access vector.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 5 verified, 6 to fix, 1 not in Fortis's data
+- ⚠️ MITRE ATT&CK T1189: the answer calls it "Facilitates the drive-by delivery mechanism", but T1189 is **Drive-by Compromise** · [source](https://attack.mitre.org/techniques/T1189/)
+- ⚠️ MITRE ATT&CK T1071: the answer calls it "Used for exfiltration/payment coordination", but T1071 is **Application Layer Protocol** · [source](https://attack.mitre.org/techniques/T1071/)
+- ⚠️ MITRE ATT&CK T1059: the answer calls it "File and Application Types", but T1059 is **Command and Scripting Interpreter** · [source](https://attack.mitre.org/techniques/T1059/)
+- ⚠️ MITRE ATT&CK T1070: the answer calls it "User Environment: Credential Access", but T1070 is **Indicator Removal** · [source](https://attack.mitre.org/techniques/T1070/)
+- ⚠️ OWASP Top 10 A05:2025: the answer calls it "Injection/Security Misconfiguration", but A05:2025 is **Injection** · [source](https://owasp.org/Top10/2025/)
+- ⚠️ CIS Controls CIS-3: the answer calls it "Patch Management", but CIS-3 is **Data Protection** · [source](https://www.cisecurity.org/controls)
+- ❓ NIST CSF PR.AC: not in Fortis's data, so it can't be checked here
+- ✅ MITRE ATT&CK T1570: Lateral Tool Transfer · [source](https://attack.mitre.org/techniques/T1570/)
+- ✅ MITRE ATT&CK T1105: Ingress Tool Transfer · [source](https://attack.mitre.org/techniques/T1105/)
+- ✅ MITRE ATT&CK T1486: Data Encrypted for Impact · [source](https://attack.mitre.org/techniques/T1486/)
+- ✅ NIST SP 800-53 AC-5: Separation of Duties · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ✅ GDPR Art.34: Communication of a personal data breach to the data subject · [source](https://eur-lex.europa.eu/eli/reg/2016/679/oj)
+
+**Suggested corrections (self-check):** Fortis re-checked the flagged references against its framework data and suggests:
+- Keep T1189, but its title is **Drive-by Compromise** ✅ · [source](https://attack.mitre.org/techniques/T1189/)
+- Keep T1071, but its title is **Application Layer Protocol** ✅ · [source](https://attack.mitre.org/techniques/T1071/)
+- Instead of T1059, use **T1027: Obfuscated Files or Information** ✅ · [source](https://attack.mitre.org/techniques/T1027/)
+- Instead of T1070, use **TA0007: Discovery** ✅ · [source](https://attack.mitre.org/tactics/TA0007/)
+- Keep A05:2025, but its title is **Injection** ✅ · [source](https://owasp.org/Top10/2025/)

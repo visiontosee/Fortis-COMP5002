@@ -1,0 +1,69 @@
+Based on the packet capture and incident report provided, the organization is currently in the **Containment and Eradication** phase of the incident lifecycle. The evidence confirms a successful drive-by download of the Cerber ransomware via an exploit kit targeting unpatched Adobe Flash Player on a Windows 7 workstation.
+
+Here are the immediate incident response steps, mapped to specific NIST CSF and CIS Control requirements.
+
+### 1. Immediate Containment (Stop the Spread)
+**Action:** Isolate the affected host (`Stewie-PC`, IP `172.16.4[.]193`) from the network immediately.
+*   **Rationale:** The malware is actively beaconing to external C2 servers (UDP port 6892) and attempting to encrypt files. Continued connectivity allows the malware to spread to other hosts via lateral movement or file shares.
+*   **Framework Reference:**
+    *   **NIST CSF IR-4 (Incident Handling - Containment):** "Implement an incident handling capability... including... containment."
+    *   **CIS Controls v8.1 CIS-17 (Incident Response):** Requires establishing procedures to "quickly respond to attacks" and contain the blast radius.
+*   **Specifics:** Disconnect the physical Ethernet cable or disable the specific VLAN port on the switch. Do not reboot the machine yet, as this may destroy volatile memory evidence required for forensic analysis (unless reboot is strictly necessary to stop active encryption, in which case capture memory first).
+
+### 2. Evidence Preservation & Forensics
+**Action:** Perform a full forensic image of the affected drive and capture volatile memory (RAM) before any remediation.
+*   **Rationale:** The report notes that file encryption has not been fully confirmed ("Not observed: file encryption itself"). You must determine exactly which files are encrypted to prioritize recovery efforts. Additionally, the report highlights unconfirmed payloads (the 500 kB file) and the specific User-Agent spoofing used by the malware; these are critical for attribution and understanding the attack chain.
+*   **Framework Reference:**
+    *   **NIST CSF IR-4 (Incident Handling - Detection and Analysis):** "Implement an incident handling capability... including... detection and analysis."
+    *   **NIST SP 800-86 (Guide to Incident Handling):** While not explicitly listed in your provided controls, this is the standard for "preserving evidence" during the analysis phase.
+*   **Specifics:** Use a write-blocker to create a bit-for-bit image of the disk. Capture the running process list, network connections, and registry keys related to the Cerber process.
+
+### 3. Root Cause Analysis & Vulnerability Remediation
+**Action:** Patch the vulnerability vector immediately.
+*   **Rationale:** The report explicitly identifies the root cause: "Vulnerable software: Adobe Flash Player 19.0.0.185, well out of date." The attack was a "drive-by download" exploiting a known vulnerability in Flash Player.
+*   **Framework Reference:**
+    *   **NIST CSF PR.AC (Protect - Assess and Address):** "Assess and address vulnerabilities... to reduce the likelihood of an incident."
+    *   **NIST CSF PR.AC (Protect - Protect Assets):** "Implement security controls... to protect against identified vulnerabilities."
+    *   **CIS Controls v8.1 CIS-7 (Vulnerability Management):** "Establish a program to identify, prioritize, and remediate vulnerabilities."
+*   **Specifics:**
+    1.  Deploy the latest Adobe Flash Player (or disable Flash entirely if not required, as modern browsers block it by default).
+    2.  Review the patch management policy to ensure Windows 7 is no longer supported (Microsoft ended support in Jan 2020) and that older OS versions are being phased out.
+    3.  Update the exploit protection profile on the endpoint to block the specific Flash exploit signature used by the RIG kit.
+
+### 4. Incident Reporting & Communication
+**Action:** Notify the Incident Response (IR) team and relevant stakeholders immediately.
+*   **Rationale:** The report indicates the incident has been escalated. Formal reporting ensures legal compliance, triggers backup restoration procedures, and coordinates with external entities if required.
+*   **Framework Reference:**
+    *   **NIST CSF IR-6 (Incident Handling - Report):** "Require personnel to report suspected security incidents... providing the incident reporting information as defined."
+    *   **NIST CSF IR-8 (Incident Handling - Plan):** "Develop an incident response plan... covering... reporting."
+*   **Specifics:**
+    *   Report to the IR Lead with the current status (Host isolated, encryption suspected, backups verified?).
+    *   If the organization is subject to regulations (e.g., GDPR, HIPAA), determine if user data was encrypted and prepare for potential breach notification.
+    *   Document the timeline (22:54:41 to 22:55:51) and Indicators of Compromise (IoCs) for the IR team.
+
+### 5. Recovery & Validation
+**Action:** Restore systems from known-good backups and validate integrity.
+*   **Rationale:** Once the host is clean and patched, it must be restored. However, you must verify that the Cerber ransomware did not encrypt the backup files themselves.
+*   **Framework Reference:**
+    *   **NIST CSF IR-4 (Incident Handling - Recovery):** "Implement an incident handling capability... including... recovery."
+*   **Specifics:**
+    *   Restore `Stewie-PC` from a backup created *before* the infection (pre-22:54:41).
+    *   Scan the restored system for residual Cerber artifacts.
+    *   Verify that the backup media itself was not encrypted (a common Cerber tactic).
+
+### 6. Post-Incident Review (Lessons Learned)
+**Action:** Conduct a retrospective analysis.
+*   **Rationale:** The attack succeeded due to an unpatched vulnerability on an unsupported OS (Windows 7) and a lack of exploit protection. This needs to be addressed to prevent recurrence.
+*   **Framework Reference:**
+    *   **NIST CSF PR.AC (Protect - Assess):** "Assess the effectiveness of security controls... to identify gaps."
+    *   **NIST CSF IM (Govern):** "Monitor and evaluate the effectiveness of the security program."
+*   **Specifics:**
+    *   Update the vulnerability management policy to enforce patching within 24 hours and mandate the removal of unsupported OS versions.
+    *   Review the "Asset Inventory" to ensure Windows 7 machines are identified and flagged for decommissioning.
+    *   Test the Incident Response Plan (IR-8) to ensure the containment and reporting steps work as expected.
+
+### Summary of Severity & Risk
+*   **Severity:** **High** (Confirmed Ransomware deployment, active beaconing, potential data encryption).
+*   **Risk:** Immediate data loss, potential ransom demand, and reputational damage if backups are compromised.
+
+**Next Immediate Step:** Execute **Containment** (Network Isolation) and **Evidence Preservation** (Forensic Imaging) before proceeding to patching or restoration.

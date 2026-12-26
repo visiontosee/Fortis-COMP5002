@@ -1,0 +1,57 @@
+Based on the provided incident report excerpts, the Cerber ransomware infection on "Stewie-PC" demonstrates a clear, multi-stage attack chain. Below is the mapping of observed behaviors to specific MITRE ATT&CK techniques, including the technique ID, the supporting evidence from the report, and the associated TTPs.
+
+### 1. Drive-by Compromise
+*   **Technique ID:** **T1189**
+*   **Evidence:** The report explicitly states in Section 4 ("Delivery"): "This was a drive-by download. The compromised site carried an injected script... that added a hidden iframe pointing at the exploit kit. The kit's URL parameters match published descriptions of the RIG exploit kit. No user action was needed beyond normal browsing."
+*   **TTPs:**
+    *   **Tactic:** Initial Access
+    *   **Technique:** T1189 (Drive-by Compromise)
+    *   **Procedure:** The adversary leveraged a compromised website (`www[.]homeimprovement[.]com`) containing a malicious script (`/engine/classes/js/dle_js.js`). This script injected a hidden iframe to load an exploit kit (`tyu[.]benme[.]com`). The victim's browser (IE11) automatically executed the exploit without user interaction, exploiting the vulnerability in Adobe Flash Player 19.0.0.185.
+
+### 2. Exploitation for Client Execution
+*   **Technique ID:** **T1203**
+*   **Evidence:** Section 4 ("Payloads") notes: "Flash exploit delivered by tyu[.]benme[.]com." The timeline (Frame 3155) confirms the delivery of the exploit payload that triggered the subsequent malware execution. The report identifies the root cause as "Vulnerable software: Adobe Flash Player 19.0.0.185, well out of date."
+*   **TTPs:**
+    *   **Tactic:** Execution
+    *   **Technique:** T1203 (Exploitation for Client Execution)
+    *   **Procedure:** The adversary exploited a known vulnerability (CVE-2017-11887, associated with the RIG exploit kit) in the client's Adobe Flash Player. This allowed the execution of arbitrary code (the exploit kit) on the victim's system, bypassing standard browser protections.
+
+### 3. Ingress Tool Transfer
+*   **Technique ID:** **T1105**
+*   **Evidence:** Section 4 ("Payloads") details the delivery of three executable files from `tyu[.]benme[.]com`: two 165 kB files and one 500 kB file. The report notes these files were "encoded" and did not start with a normal Windows executable header ("MZ"), indicating they were transferred and executed via the exploit kit's channel.
+*   **TTPs:**
+    *   **Tactic:** Execution
+    *   **Technique:** T1105 (Ingress Tool Transfer)
+    *   **Procedure:** The adversary transferred the Cerber ransomware payload (and potentially other tools) from an external system (the exploit kit server) into the compromised environment (Stewie-PC). The transfer occurred via the HTTP/HTTPS protocol used by the browser, utilizing encoded payloads to evade detection.
+
+### 4. Data Encrypted for Impact
+*   **Technique ID:** **T1486**
+*   **Evidence:** Section 5 ("Observed and inferred") states: "The ransom portal page is titled 'Cerber Decryptor' and shows Bitcoin payment instructions." Furthermore, Section 5 notes: "The ransom page strongly suggests it [file encryption], but which files were encrypted must be confirmed on the host." The timeline shows the "Cerber Decryptor" page appearing at 22:55:51.
+*   **TTPs:**
+    *   **Tactic:** Impact
+    *   **Technique:** T1486 (Data Encrypted for Impact)
+    *   **Procedure:** The adversary deployed the Cerber ransomware to encrypt files on the host to interrupt availability. While the actual encryption process was not observed in the packet capture (as it occurs locally on the disk), the deployment of the ransom payment portal and the behavioral pattern (UDP beaconing followed by a ransom page) confirm the execution of this technique.
+
+### 5. Application Layer Protocol (C2 Communication)
+*   **Technique ID:** **T1071**
+*   **Evidence:** Section 5 ("Observed in the traffic") lists: "UDP beacon, the UDP port 6892 to 90.2.1[.]0/27..." and Section 4 ("Malware family") describes: "one-way UDP packets to port 6892 at hundreds of sequential addresses."
+*   **TTPs:**
+    *   **Tactic:** Command and Control
+    *   **Technique:** T1071 (Application Layer Protocol)
+    *   **Procedure:** The adversary utilized the UDP protocol (specifically port 6892) to establish a Command and Control (C2) channel. This allowed the malware to communicate with the adversary's infrastructure (the `.top` gateway and payment sites) to receive instructions or check-in status, blending in with standard network traffic patterns to avoid filtering.
+
+### Summary of Attribution
+The attack is attributed to the **Cerber Ransomware** family. The evidence is strong due to:
+1.  The specific "Cerber Decryptor" branding.
+2.  The use of a hardcoded Bitcoin wallet address (`17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt`) known in public research to be associated with Cerber.
+3.  The specific C2 behavior (UDP beaconing to sequential IPs on port 6892).
+
+**Note on Uncertainty:** As noted in the report, the specific purpose of the 500 kB payload and the exact files encrypted remain unconfirmed without host-side forensic analysis (memory/disk logs). However, the *intent* and *deployment* of T1486 are confirmed by the presence of the ransomware agent and the payment portal.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 5 verified, 0 to fix, 0 not in Fortis's data
+- ✅ MITRE ATT&CK T1189: Drive-by Compromise · [source](https://attack.mitre.org/techniques/T1189/)
+- ✅ MITRE ATT&CK T1203: Exploitation for Client Execution · [source](https://attack.mitre.org/techniques/T1203/)
+- ✅ MITRE ATT&CK T1105: Ingress Tool Transfer · [source](https://attack.mitre.org/techniques/T1105/)
+- ✅ MITRE ATT&CK T1486: Data Encrypted for Impact · [source](https://attack.mitre.org/techniques/T1486/)
+- ✅ MITRE ATT&CK T1071: Application Layer Protocol · [source](https://attack.mitre.org/techniques/T1071/)
