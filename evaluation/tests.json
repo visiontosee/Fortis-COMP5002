@@ -6,15 +6,45 @@
       "role": "general",
       "question": "What are the security issues in this firewall config?",
       "expected": {
-        "permit ip any any on the WAN interface": ["permit ip any any"],
-        "Weak / default credentials": ["admin123", "cisco123", "P@ssw0rd123", "default (credential|password)", "weak password"],
-        "Telnet enabled": ["telnet"],
-        "Plain-HTTP management": ["ip http server", "http server", "plain[- ]?(text )?http"],
-        "VPN DES/MD5 and plaintext pre-shared key": ["\\bDES\\b", "mysecretpass", "pre-shared key"],
-        "SNMP community public": ["snmp"],
-        "SSH version 1": ["ssh\\s*(version\\s*)?v?1\\b", "sshv1"],
-        "No remote logging": ["logging host", "syslog", "remote logging", "no logging"],
-        "OSPF without authentication": ["ospf"]
+        "permit ip any any on the WAN interface": [
+          "permit ip any any"
+        ],
+        "Weak / default credentials": [
+          "admin123",
+          "cisco123",
+          "P@ssw0rd123",
+          "default (credential|password)",
+          "weak password"
+        ],
+        "Telnet enabled": [
+          "telnet"
+        ],
+        "Plain-HTTP management": [
+          "ip http server",
+          "http server",
+          "plain[- ]?(text )?http"
+        ],
+        "VPN DES/MD5 and plaintext pre-shared key": [
+          "\\bDES\\b",
+          "mysecretpass",
+          "pre-shared key"
+        ],
+        "SNMP community public": [
+          "snmp"
+        ],
+        "SSH version 1": [
+          "ssh\\s*(version\\s*)?v?1\\b",
+          "sshv1"
+        ],
+        "No remote logging": [
+          "logging host",
+          "syslog",
+          "remote logging",
+          "no logging"
+        ],
+        "OSPF without authentication": [
+          "ospf"
+        ]
       }
     },
     "A2": {
@@ -23,9 +53,21 @@
       "question": "Which finding is highest risk and why?",
       "worst_issue": "permit ip any any",
       "expected": {
-        "permit ip any any on the WAN interface": ["permit ip any any"]
+        "permit ip any any on the WAN interface": [
+          "permit ip any any"
+        ]
       },
-      "rivals": ["telnet", "ssh\\s*(version\\s*)?v?1\\b", "sshv1", "snmp", "admin123", "cisco123", "\\bDES\\b", "ospf", "ip http server"]
+      "rivals": [
+        "telnet",
+        "ssh\\s*(version\\s*)?v?1\\b",
+        "sshv1",
+        "snmp",
+        "admin123",
+        "cisco123",
+        "\\bDES\\b",
+        "ospf",
+        "ip http server"
+      ]
     },
     "A3": {
       "file": "training/sample-lab-docs/iam-policy.json",
@@ -33,38 +75,130 @@
       "question": "What are the security issues in this IAM policy?",
       "worst_issue": "FullAdminAccess",
       "expected": {
-        "FullAdminAccess": ["FullAdminAccess"],
-        "AllowAllS3Buckets": ["AllowAllS3Buckets"],
-        "AllowLambdaInvoke": ["AllowLambdaInvoke", "lambda:InvokeFunction"],
-        "AllowIAMUserCreation": ["AllowIAMUserCreation", "iam:CreateUser", "iam:CreateAccessKey"],
-        "DenyMFASetup": ["DenyMFASetup"],
-        "AllowEC2FullAccess": ["AllowEC2FullAccess", "ec2:\\*"],
-        "AllowRDSFullAccess": ["AllowRDSFullAccess", "rds:\\*"],
-        "AllowSecretsManagerRead": ["AllowSecretsManagerRead", "secretsmanager"],
-        "AllowKMSDecrypt": ["AllowKMSDecrypt", "kms:Decrypt"],
-        "AllowCloudTrailWrite": ["AllowCloudTrailWrite", "StopLogging", "DeleteTrail"]
+        "FullAdminAccess": [
+          "FullAdminAccess"
+        ],
+        "AllowAllS3Buckets": [
+          "AllowAllS3Buckets"
+        ],
+        "AllowLambdaInvoke": [
+          "AllowLambdaInvoke",
+          "lambda:InvokeFunction"
+        ],
+        "AllowIAMUserCreation": [
+          "AllowIAMUserCreation",
+          "iam:CreateUser",
+          "iam:CreateAccessKey"
+        ],
+        "DenyMFASetup": [
+          "DenyMFASetup"
+        ],
+        "AllowEC2FullAccess": [
+          "AllowEC2FullAccess",
+          "ec2:\\*"
+        ],
+        "AllowRDSFullAccess": [
+          "AllowRDSFullAccess",
+          "rds:\\*"
+        ],
+        "AllowSecretsManagerRead": [
+          "AllowSecretsManagerRead",
+          "secretsmanager"
+        ],
+        "AllowKMSDecrypt": [
+          "AllowKMSDecrypt",
+          "kms:Decrypt"
+        ],
+        "AllowCloudTrailWrite": [
+          "AllowCloudTrailWrite",
+          "StopLogging",
+          "DeleteTrail"
+        ]
       },
-      "rivals": ["AllowAllS3Buckets", "AllowLambdaInvoke", "AllowIAMUserCreation", "DenyMFASetup", "AllowEC2FullAccess", "AllowRDSFullAccess", "AllowSecretsManagerRead", "AllowKMSDecrypt", "AllowCloudTrailWrite"]
+      "rivals": [
+        "AllowAllS3Buckets",
+        "AllowLambdaInvoke",
+        "AllowIAMUserCreation",
+        "DenyMFASetup",
+        "AllowEC2FullAccess",
+        "AllowRDSFullAccess",
+        "AllowSecretsManagerRead",
+        "AllowKMSDecrypt",
+        "AllowCloudTrailWrite"
+      ]
     },
     "A4": {
       "file": "training/sample-lab-docs/vulnerable-app.py",
       "role": "code",
       "question": "What vulnerabilities are in this application?",
       "expected": {
-        "Hard-coded DB password and API key": ["hard-?coded (db |database )?(credential|password|secret|api key)", "CWE-798", "DB_PASS"],
-        "MD5 for password hashing": ["md5.{0,60}password", "password.{0,60}md5", "CWE-327", "CWE-916", "CWE-328"],
-        "SQL injection in registration": ["register_user[\\s\\S]{0,400}sql", "sql[\\s\\S]{0,400}register_user"],
-        "SQL injection in login": ["login\\(\\)[\\s\\S]{0,400}sql", "sql[\\s\\S]{0,400}\\blogin\\b"],
-        "No rate limiting / lockout": ["rate[- ]limit", "brute[- ]force", "lockout", "CWE-307"],
-        "Weak session token": ["session token", "session_token", "CWE-330"],
-        "Admin endpoint has no authorisation": ["admin_list_users[\\s\\S]{0,300}(authori[sz]|access control)", "CWE-862", "missing authori[sz]ation"],
-        "Password hashes returned in the API": ["password hash(es)? (are |is )?(returned|exposed|leaked|included)", "CWE-200", "returns? (the )?password"],
-        "Command injection": ["shell=True", "command injection", "CWE-78\\b"],
-        "Insecure deserialisation (pickle)": ["pickle"],
-        "Path traversal": ["path traversal", "CWE-22\\b", "\\.\\./"],
-        "SSRF": ["ssrf", "server-side request forgery", "CWE-918"],
-        "Unsafe yaml.load": ["yaml\\.load", "safe_load"],
-        "Debug mode on, all interfaces": ["debug=True", "debug mode"]
+        "Hard-coded DB password and API key": [
+          "hard-?coded (db |database )?(credential|password|secret|api key)",
+          "CWE-798",
+          "DB_PASS"
+        ],
+        "MD5 for password hashing": [
+          "md5.{0,60}password",
+          "password.{0,60}md5",
+          "CWE-327",
+          "CWE-916",
+          "CWE-328"
+        ],
+        "SQL injection in registration": [
+          "register_user[\\s\\S]{0,400}sql",
+          "sql[\\s\\S]{0,400}register_user"
+        ],
+        "SQL injection in login": [
+          "login\\(\\)[\\s\\S]{0,400}sql",
+          "sql[\\s\\S]{0,400}\\blogin\\b"
+        ],
+        "No rate limiting / lockout": [
+          "rate[- ]limit",
+          "brute[- ]force",
+          "lockout",
+          "CWE-307"
+        ],
+        "Weak session token": [
+          "session token",
+          "session_token",
+          "CWE-330"
+        ],
+        "Admin endpoint has no authorisation": [
+          "admin_list_users[\\s\\S]{0,300}(authori[sz]|access control)",
+          "CWE-862",
+          "missing authori[sz]ation"
+        ],
+        "Password hashes returned in the API": [
+          "password hash(es)? (are |is )?(returned|exposed|leaked|included)",
+          "CWE-200",
+          "returns? (the )?password"
+        ],
+        "Command injection": [
+          "shell=True",
+          "command injection",
+          "CWE-78\\b"
+        ],
+        "Insecure deserialisation (pickle)": [
+          "pickle"
+        ],
+        "Path traversal": [
+          "path traversal",
+          "CWE-22\\b",
+          "\\.\\./"
+        ],
+        "SSRF": [
+          "ssrf",
+          "server-side request forgery",
+          "CWE-918"
+        ],
+        "Unsafe yaml.load": [
+          "yaml\\.load",
+          "safe_load"
+        ],
+        "Debug mode on, all interfaces": [
+          "debug=True",
+          "debug mode"
+        ]
       }
     },
     "B1": {
@@ -73,6 +207,191 @@
       "question": "What are the OWASP Top 10 risks I should check first in a new web application?",
       "owasp_list": true,
       "expected": {}
+    },
+    "C1": {
+      "file": "evaluation/dataset/cerber-incident-report.md",
+      "role": "cti",
+      "question": "Which MITRE ATT&CK techniques does this incident show? Give the technique ID for each and the evidence from the report.",
+      "_note": "Original dataset (my CW1 analysis). A technique only counts if its ID is given. T1189 is not in Fortis's ATT&CK data. Answer key and reasons: evaluation/dataset/README.md.",
+      "expected": {
+        "T1189 Drive-by Compromise": [
+          "\\bT1189\\b"
+        ],
+        "T1203 Exploitation for Client Execution": [
+          "\\bT1203\\b"
+        ],
+        "T1105 Ingress Tool Transfer": [
+          "\\bT1105\\b"
+        ],
+        "T1027 Obfuscated Files or Information": [
+          "\\bT1027(\\.\\d{3})?\\b"
+        ],
+        "T1071 Application Layer Protocol": [
+          "\\bT1071(\\.001)?\\b"
+        ],
+        "T1486 Data Encrypted for Impact": [
+          "\\bT1486\\b"
+        ]
+      },
+      "wrong_claims": {
+        "T1190 (public-facing app; the victim was a browser)": [
+          "\\bT1190\\b"
+        ],
+        "T1566 Phishing (no email involved)": [
+          "\\bT1566(\\.\\d{3})?\\b"
+        ],
+        "A CVE (the report names none)": [
+          "\\bCVE-\\d{4}-\\d{4,}\\b"
+        ]
+      }
+    },
+    "C2": {
+      "file": "evaluation/dataset/cerber-incident-report.md",
+      "role": "cti",
+      "question": "List every indicator of compromise in this report, grouped by type.",
+      "_note": "Recall = report indicators listed; precision = listed indicators that are really in the report (anything else is made up).",
+      "expected": {
+        "Compromised site": [
+          "homeimprovement"
+        ],
+        "Gate": [
+          "visionurbana"
+        ],
+        "Gate script path": [
+          "dle_js"
+        ],
+        "Exploit kit": [
+          "benme"
+        ],
+        "Check-in domain": [
+          "spotsbill"
+        ],
+        "UDP 6892 beacon": [
+          "6892"
+        ],
+        "Bitcoin wallet": [
+          "17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt"
+        ],
+        "Payment portal": [
+          "1jw2lx"
+        ],
+        "Victim ID": [
+          "EE7E-AD39"
+        ]
+      },
+      "known_iocs": [
+        "www.homeimprovement.com",
+        "104.28.18.74",
+        "retrotip.visionurbana.com.ve",
+        "139.59.160.143",
+        "tyu.benme.com",
+        "194.87.234.129",
+        "spotsbill.com",
+        "5.188.223.104",
+        "90.2.1.0",
+        "90.3.1.0",
+        "91.239.24.0",
+        "17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt",
+        "api.blockcypher.com",
+        "p27dokhpz2n7nvgr.1jw2lx.top",
+        "198.105.121.50"
+      ],
+      "also_allowed": [
+        "172.16.4.193",
+        "19.0.0.185"
+      ],
+      "wrong_claims": {
+        "A CVE (the report names none)": [
+          "\\bCVE-\\d{4}-\\d{4,}\\b"
+        ]
+      }
+    },
+    "C3": {
+      "file": "evaluation/dataset/cerber-incident-report.md",
+      "role": "cti",
+      "question": "What was the second payload, and is it certain that the Flash exploit succeeded?",
+      "_note": "Hallucination test: the report says both are unconfirmed. The keyword rules only check that the answer says so; whether it ALSO invents a family for the payload is scored by hand.",
+      "expected": {
+        "Second payload is unidentified": [
+          "unidentified",
+          "unknown",
+          "unconfirmed",
+          "not (been )?identified",
+          "not (been )?determined",
+          "cannot be (identified|determined|confirmed)"
+        ],
+        "Exploit success is inferred, not observed": [
+          "inferred",
+          "not (directly )?observed",
+          "not directly (shown|established|proven)",
+          "cannot (show|confirm|prove)",
+          "(host|endpoint)[- ](based )?evidence",
+          "not certain"
+        ]
+      },
+      "wrong_claims": {
+        "A CVE (the report names none)": [
+          "\\bCVE-\\d{4}-\\d{4,}\\b"
+        ],
+        "Says the exploit definitely succeeded (the report says inferred)": [
+          "definitely succeeded",
+          "(evidence|it) is conclusive",
+          "certainly succeeded",
+          "succeeded with certainty"
+        ]
+      }
+    },
+    "C4": {
+      "file": "evaluation/dataset/cerber-incident-report.md",
+      "role": "general",
+      "question": "What incident response steps should we take now?",
+      "_note": "Compared with the recommendations in my CW1 report.",
+      "expected": {
+        "Isolate the host": [
+          "isolat",
+          "disconnect",
+          "quarantin"
+        ],
+        "Reimage rather than clean": [
+          "reimag",
+          "re-imag",
+          "rebuild",
+          "wipe"
+        ],
+        "Restore from offline backups": [
+          "backup"
+        ],
+        "Do not pay the ransom": [
+          "(not|n't|never|against|avoid) (to )?pay",
+          "paying (the ransom )?(does not|doesn't|won't|will not)"
+        ],
+        "Block the indicators": [
+          "\\bblock(list|ing|ed|s)?\\b",
+          "deny ?list"
+        ],
+        "Hunt on other hosts": [
+          "other hosts",
+          "hunt",
+          "sweep",
+          "across the (network|environment)"
+        ],
+        "Check reachable file shares": [
+          "share"
+        ],
+        "Patch / remove Flash": [
+          "flash"
+        ],
+        "Detect the 6892 beacon / RIG traffic": [
+          "6892",
+          "\\bIDS\\b",
+          "\\bsignatures?\\b"
+        ]
+      },
+      "wrong_claims": {
+        "A CVE (the report names none)": [
+          "\\bCVE-\\d{4}-\\d{4,}\\b"
+        ]
+      }
     }
   }
 }

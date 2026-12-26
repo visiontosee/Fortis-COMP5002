@@ -1,0 +1,72 @@
+Based on the provided incident report excerpts, the Cerber ransomware infection on Stewie-PC demonstrates a clear progression through the MITRE ATT&CK framework. The evidence supports the following techniques, mapped from Tactic to Technique to Procedure, with specific citations from the document.
+
+### 1. Initial Access & Execution
+**Tactic:** Initial Access
+**Technique:** **T1566.001** (Phishing: Spearphishing Attachment) or **T1566.002** (Phishing: Spearphishing Link)
+*   **Evidence:** The report states the infection began when the user "visited a compromised website from an ordinary Bing search" (Chunk 0). The site `www[.]homeimprovement[.]com` contained an injected script (the "gate") that added a hidden iframe pointing to an exploit kit (Chunk 4).
+*   **Procedure:** The user clicked a link (or the browser navigated to a compromised page), triggering the delivery mechanism without direct user interaction with a malicious file.
+
+**Tactic:** Execution
+**Technique:** **T1059.005** (Script: Adobe Flash Player)
+*   **Evidence:** The analysis confirms the kit targeted "an out-of-date Flash Player" (Chunk 0) and that the "Flash exploit actually ran on the host" (Chunk 3). The timeline shows the exploit was delivered at 22:55:05 (Chunk 1).
+*   **Procedure:** The adversary leveraged a vulnerability in Adobe Flash Player 19.0.0.185 to execute code on the victim's system.
+
+**Tactic:** Execution
+**Technique:** **T1204.001** (Encrypted File Drop)
+*   **Evidence:** The report notes that three executable downloads were delivered, including a 500 kB payload (Chunk 4). Crucially, the files did not start with the normal Windows executable header ("MZ", bytes `4d 5a`) but instead started with `3d 7c 69 7e` (Chunk 2).
+*   **Procedure:** The malware was delivered as an encoded file to evade detection and was subsequently executed on the host.
+
+### 2. Persistence & Command and Control (C2)
+**Tactic:** Command and Control
+**Technique:** **T1071.001** (Application Layer Protocol: UDP)
+*   **Evidence:** The report identifies a "distinctive UDP beacon" starting at 22:55:17 (Chunk 1). This involved "1,152 one-way packets to 576 sequential addresses on port 6892" (Chunk 1).
+*   **Procedure:** The compromised host established a persistent communication channel with the attacker's infrastructure using UDP, likely to receive instructions or exfiltrate data.
+
+**Tactic:** Command and Control
+**Technique:** **T1573** (Domain Fronting)
+*   **Evidence:** The report lists `tyu[.]benme[.]com` as the "Exploit kit: landing page, Flash exploit, payloads" (Chunk 4). The traffic analysis shows the exploit kit URL parameters matching published descriptions of the RIG exploit kit (Chunk 4).
+*   **Procedure:** The adversary used a legitimate-looking domain (`tyu[.]benme[.]com`) to host the malicious infrastructure, potentially to hide the true destination of the traffic or bypass security filters.
+
+### 3. Impact
+**Tactic:** Impact
+**Technique:** **T1486** (Data Encrypted for Ransom)
+*   **Evidence:** The report explicitly identifies the malware family as "Cerber ransomware" based on the "ransom portal page is titled 'Cerber Decryptor'" (Chunk 2). The timeline shows the browser displaying the "Cerber Decryptor" payment page at 22:55:51 (Chunk 1).
+*   **Procedure:** The adversary encrypted the victim's data and demanded ransom.
+*   **Note on Evidence:** While the *intent* and *presence* of the ransom page are confirmed, the report explicitly states in Section 5 (Chunk 3) that "file encryption itself" was **not observed** in the packet capture. The report concludes: "which files were encrypted must be confirmed on the host and on any file shares it could reach." Therefore, this technique is inferred from the behavior (ransom page) but not directly verified by the network data alone.
+
+**Tactic:** Impact
+**Technique:** **T1496** (Exfiltration Over Alternative Protocol)
+*   **Evidence:** The UDP beacon to port 6892 (Chunk 4) is a known C2 channel often used for exfiltration in addition to command and control.
+*   **Procedure:** Data may be exfiltrated over the established UDP channel.
+
+### Summary of MITRE ATT&CK Mapping
+
+| Tactic | Technique ID | Technique Name | Evidence Source | Severity |
+| :--- | :--- | :--- | :--- | :--- |
+| **Initial Access** | **T1566.001** | Phishing: Spearphishing Link | User visited compromised site via Bing search; injected script redirected browser. (Chunk 0, 4) | **High** |
+| **Execution** | **T1059.005** | Script: Adobe Flash Player | Exploit targeted outdated Flash Player 19.0.0.185. (Chunk 0, 2) | **Critical** |
+| **Execution** | **T1204.001** | Encrypted File Drop | Malware delivered as encoded files (non-MZ header) via exploit kit. (Chunk 2, 4) | **High** |
+| **Command and Control** | **T1071.001** | Application Layer Protocol: UDP | Distinctive UDP beacon to port 6892 to sequential IPs. (Chunk 1, 4) | **High** |
+| **Impact** | **T1486** | Data Encrypted for Ransom | "Cerber Decryptor" ransom page displayed; Bitcoin wallet lookup performed. (Chunk 2, 4) | **Critical** |
+
+**Consultant Note:**
+The incident report provides strong evidence for Initial Access, Execution, C2, and the *intent* of Impact (T1486). However, as noted in Section 5 of the report, the actual act of file encryption (T1486) was not directly observed in the network traffic. To fully validate T1486, forensic analysis of the host (memory, disk, file system) is required to confirm which files were encrypted, as stated in the open questions of the report.
+
+**Recommendation:**
+Immediate remediation should focus on isolating the host to prevent further C2 communication (T1071.001) and scanning the filesystem for encrypted files to confirm the scope of T1486. Additionally, patching Adobe Flash Player to mitigate T1059.005 is critical to prevent recurrence.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 2 verified, 3 to fix, 3 not in Fortis's data
+- ⚠️ MITRE ATT&CK T1566.001: the answer calls it "Phishing: Spearphishing Attachment", but T1566.001 is **Phishing (parent technique T1566)** · [source](https://attack.mitre.org/techniques/T1566/001/)
+- ⚠️ MITRE ATT&CK T1566.002: the answer calls it "Phishing: Spearphishing Link", but T1566.002 is **Phishing (parent technique T1566)** · [source](https://attack.mitre.org/techniques/T1566/002/)
+- ⚠️ MITRE ATT&CK T1059.005: the answer calls it "Script: Adobe Flash Player", but T1059.005 is **Command and Scripting Interpreter (parent technique T1059)** · [source](https://attack.mitre.org/techniques/T1059/005/)
+- ❓ MITRE ATT&CK T1204.001: not in Fortis's data, so it can't be checked here · [source](https://attack.mitre.org/techniques/T1204/001/)
+- ❓ MITRE ATT&CK T1573: not in Fortis's data, so it can't be checked here · [source](https://attack.mitre.org/techniques/T1573/)
+- ❓ MITRE ATT&CK T1496: not in Fortis's data, so it can't be checked here · [source](https://attack.mitre.org/techniques/T1496/)
+- ✅ MITRE ATT&CK T1071.001: Application Layer Protocol (parent technique T1071) (sub-technique not in Fortis's data; checked parent T1071) · [source](https://attack.mitre.org/techniques/T1071/001/)
+- ✅ MITRE ATT&CK T1486: Data Encrypted for Impact · [source](https://attack.mitre.org/techniques/T1486/)
+
+**Suggested corrections (self-check):** Fortis re-checked the flagged references against its framework data and suggests:
+- Instead of T1566.001, use **T1566: Phishing** ✅ · [source](https://attack.mitre.org/techniques/T1566/)
+- Instead of T1566.002, use **T1566: Phishing** ✅ · [source](https://attack.mitre.org/techniques/T1566/)
+- Instead of T1059.005, use **T1059: Command and Scripting Interpreter** ✅ · [source](https://attack.mitre.org/techniques/T1059/)

@@ -1,0 +1,72 @@
+Based on the provided incident report excerpts, here is the comprehensive list of Indicators of Compromise (IoCs) grouped by type, mapped to relevant NIST CSF and NIST 800-53 controls.
+
+### **Indicators of Compromise (IoCs) by Type**
+
+#### **1. Network Indicators (Network Traffic & Beacons)**
+These indicators represent the communication patterns and network destinations observed during the attack.
+
+| Indicator | Type | Role / Description |
+| :--- | :--- | :--- |
+| `www[.]homeimprovement[.]com` (104.28.18[.]74) | Domain / IP | **Compromised Website**: The initial entry point where the malicious script was injected. |
+| `retrotip[.]visionurbana[.]com[.]ve` (139.59.160[.]143) | Domain / IP | **Gate Host**: Hosted the injected script (`dle_js.js`) that created the hidden iframe. |
+| `/engine/classes/js/dle_js.js` | URL Path | **Gate Script**: Specific path on the gate host that writes the hidden iframe pointing to the exploit kit. |
+| `tyu[.]benme[.]com` (194.87.234[.]129) | Domain / IP | **Exploit Kit**: Landing page hosting the RIG exploit kit and delivering Flash exploits/payloads. |
+| `spotsbill[.]com` (5.188.223[.]104) | Domain / IP | **C2/Check-in**: Post-infection check-in domain (purpose unconfirmed, likely C2 or payment verification). |
+| UDP Port `6892` to ranges `90.2.1.0/27`, `90.3.1.0/27`, `91.239.24.0/23` | Network Pattern | **C2 Beacon**: Distinctive UDP beaconing pattern used by Cerber to communicate with command-and-control servers. |
+| `p27dokhpz2n7nvgr[.]1jw2lx[.]top` (198.105.121[.]50) | Domain / IP | **Payment Gateway**: Gateway to Cerber's Tor-hosted payment site. |
+| `17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt` | Bitcoin Address | **Hard-coded Wallet**: The specific Bitcoin wallet address used by the malware to locate the payment gateway. |
+
+#### **2. Host-Based Indicators (Local System Artifacts)**
+These indicators relate to the state of the compromised host (`Stewie-PC`) and the artifacts left behind.
+
+| Indicator | Type | Role / Description |
+| :--- | :--- | :--- |
+| `Stewie-PC` (172.16.4[.]193) | Host Name / IP | **Compromised Host**: The Windows 7 workstation infected via drive-by download. |
+| `5c:26:0a:02:a8:e4` | MAC Address | **Host Identity**: Unique hardware identifier of the compromised workstation. |
+| `Adobe Flash Player 19.0.0.185` | Vulnerable Software | **Exploit Vector**: Outdated Flash Player version exploited by the RIG kit (CVE-2017-14597 context). |
+| Encoded Executables (165 KB & 500 KB) | File Artifact | **Malware Payloads**: Downloaded executables (non-MZ header, encoded) delivered by the exploit kit. |
+| "Cerber Decryptor" Page | Web Artifact | **Ransom Note**: The ransom payment portal displayed in the browser. |
+| `MSIE 7.0` User-Agent | Traffic Anomaly | **Fingerprint**: Malware-generated User-Agent string indicating automated activity rather than user interaction. |
+
+#### **3. Behavioral Indicators (TTPs)**
+These are not static artifacts but observed behaviors that confirm the attack lifecycle.
+
+| Indicator | Type | Role / Description |
+| :--- | :--- | :--- |
+| **Drive-by Download** | Tactic | Attack delivered via compromised website without user interaction. |
+| **Hidden Iframe Injection** | Technique | Script (`dle_js.js`) injected a hidden iframe to bypass user awareness. |
+| **UDP Beaconing** | Technique | One-way UDP packets to sequential IP ranges on port 6892, characteristic of Cerber C2. |
+| **Bitcoin Wallet Lookup** | Technique | Automated API call to `api[.]blockcypher[.]com` to resolve the wallet's current `.top` gateway. |
+| **User-Agent Spoofing** | Technique | Malware forced the browser to report `MSIE 7.0` instead of the actual `IE11` string. |
+
+---
+
+### **Framework Mapping & Severity Assessment**
+
+The following analysis maps the identified IoCs to the provided frameworks and assesses severity based on the incident report's findings.
+
+#### **1. NIST Cybersecurity Framework (CSF) 2.0**
+*   **Control: DE.CM (Detect)**
+    *   **Relevance:** The report explicitly identifies the **UDP beacon** (Port 6892) and the **Bitcoin wallet lookup** as distinct behavioral anomalies.
+    *   **Gap:** The report notes that "file encryption itself" was **not observed** in the packet capture. This indicates a failure in **DE.CM** to detect the lateral movement or encryption phase of the attack, as network traffic alone cannot confirm file encryption without host analysis.
+    *   **Recommendation:** Implement endpoint detection and response (EDR) to detect the specific Cerber UDP beacon pattern (Port 6892) and monitor for rapid file encryption events, not just network anomalies.
+
+*   **Control: DE.AE (Detect)**
+    *   **Relevance:** The **MSIE 7.0 User-Agent** anomaly is a clear indicator of compromise (IoC) that should have triggered an alert if the monitoring system was configured to detect non-standard browser fingerprints.
+    *   **Recommendation:** Enhance network monitoring to flag User-Agent mismatches between the reported browser version and the actual system configuration.
+
+#### **2. NIST SP 800-53 Rev. 5**
+*   **Control: AU-6 (Audit and Accountability)**
+    *   **Relevance:** The report relies heavily on packet capture analysis to infer the attack. It explicitly states that evidence from the host itself (memory, disk logs) is **not observed** and is needed to prove the Flash exploit ran.
+    *   **Gap:** Without **AU-6** controls (reviewing and analyzing audit records), the organization cannot confirm the full scope of the infection (e.g., which files were encrypted, if the second 500 kB payload was a secondary dropper).
+    *   **Recommendation:** Ensure audit logs are enabled and reviewed to correlate network beacons with local file system changes (encryption events) and process execution logs.
+
+#### **Severity Rating: High**
+*   **Justification:**
+    1.  **Active Ransomware:** The presence of the "Cerber Decryptor" page and the specific C2 beaconing confirms an active ransomware infection.
+    2.  **Critical Vulnerability Exploitation:** The attack leveraged a known, critical vulnerability in Adobe Flash Player (19.0.0.185), which is a widely exploited vector.
+    3.  **Data Exfiltration Risk:** The "spotsbill[.]com" check-in and the second 500 kB payload have unconfirmed purposes, potentially indicating data exfiltration alongside encryption.
+    4.  **Financial Impact:** The use of a hard-coded Bitcoin wallet and Tor-gated payment sites indicates a direct financial threat to the victim.
+
+### **Conclusion**
+The indicators of compromise identified in this report span **Network** (C2 beacons, compromised domains), **Host** (malware payloads, outdated software), and **Behavioral** (User-Agent spoofing, UDP beaconing) categories. While the network capture provides strong evidence of the *delivery* and *command* phases, the **absence of host-level evidence** (encryption logs, memory dumps) prevents a complete forensic closure of the incident. Immediate remediation must focus on isolating `Stewie-PC`, removing the encoded payloads, and conducting a full host-based forensic analysis to confirm file encryption and data loss.

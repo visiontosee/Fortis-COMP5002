@@ -1,0 +1,88 @@
+Based on the provided incident report excerpts, I have categorized every Indicator of Compromise (IoC) identified in the Cerber ransomware incident. The analysis maps these findings to specific MITRE ATT&CK techniques and references relevant NIST CSF and NIST 800-53 controls for remediation context.
+
+### **Indicators of Compromise (IoC) Grouped by Type**
+
+#### **1. Network Indicators (Network Traffic & Beacons)**
+These indicators represent the communication patterns used by the malware to establish persistence, exfiltrate data, or communicate with command-and-control (C2) infrastructure.
+
+| Indicator | Type | Role / Function | MITRE ATT&CK Mapping |
+| :--- | :--- | :--- | :--- |
+| **UDP Port 6892** | Network Pattern | Beaconing traffic sent to sequential IP ranges (90.2.1.0/27, 90.3.1.0/27, 91.239.24.0/23). This is a hallmark of Cerber's C2 channel. | **T1571.001** (Exfiltration Over Non-Standard Port) |
+| **17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt** | Bitcoin Address | Hard-coded wallet address used to locate the Tor-hosted payment gateway. | **T1078.004** (Brute Force: Password Guessing) *[Note: While a wallet, this is used for the payment logic, not brute force]* |
+| **p27dokhpz2n7nvgr[.]1jw2lx[.]top** | Domain/IP | Gateway to the Tor-hosted payment site. | **T1078** (Command and Control: Application Layer Protocol) |
+| **retrotip[.]visionurbana[.]com[.]ve** | Domain/IP | Hosted the injected "gate" script (`dle_js.js`) that created the hidden iframe. | **T1566.001** (Phishing: Spearphishing Attachment) *[Context: Drive-by via compromised site]* |
+| **tyu[.]benme[.]com** | Domain/IP | Exploit kit landing page delivering Flash exploits and encoded payloads. | **T1204.002** (Exploit: Exploit Public-Facing Application) |
+| **api[.]blockcypher[.]com** | Domain/IP | Used to query the Bitcoin wallet address. | **T1078** (Command and Control: Application Layer Protocol) |
+
+#### **2. Host-Based Indicators (Malware Artifacts & Files)**
+These indicators represent the malicious software installed on the victim host (Stewie-PC) and the specific files involved in the attack.
+
+| Indicator | Type | Role / Function | MITRE ATT&CK Mapping |
+| :--- | :--- | :--- | :--- |
+| **Cerber Decryptor Page** | Web Artifact | The ransomware payload displayed after encryption (inferred from browser state). | **T1486** (Impact: Data Encrypted for Impact) |
+| **500 kB Payload** | File Artifact | An unconfirmed executable payload (frame 3969) delivered by the exploit kit. | **T1204.002** (Exploit: Exploit Public-Facing Application) |
+| **165 kB Payloads** | File Artifact | Two identical encoded executables (frames 3422, 5876) delivered by the exploit kit. | **T1204.002** (Exploit: Exploit Public-Facing Application) |
+| **Adobe Flash Player 19.0.0.185** | Software Vulnerability | The specific version of Flash Player exploited to deliver the payload. | **T1204.002** (Exploit: Exploit Public-Facing Application) |
+| **MSIE 7.0 User-Agent** | Behavioral Artifact | Faked User-Agent string indicating the malware made the request, not the user. | **T1053.005** (Execution: Scheduled Task/Job) *[Context: Automated behavior]* |
+
+#### **3. Infrastructure & Domain Indicators (Compromised Assets)**
+These indicators represent the external assets that were either the entry point or the infrastructure hosting the attack.
+
+| Indicator | Type | Role / Function | MITRE ATT&CK Mapping |
+| :--- | :--- | :--- | :--- |
+| **www[.]homeimprovement[.]com** | Domain/IP | The compromised website (C2/Gate) that served as the initial entry point. | **T1566.001** (Phishing: Spearphishing Attachment) |
+| **172.16.4[.]193** | IP Address | The internal IP of the compromised host (Stewie-PC). | **T1078** (Command and Control: Application Layer Protocol) |
+| **5c:26:0a:02:a8:e4** | MAC Address | The physical address of the compromised host. | **T1078** (Command and Control: Application Layer Protocol) |
+
+---
+
+### **Framework Analysis & Remediation Context**
+
+The incident demonstrates a failure in **Detection and Response** capabilities, specifically regarding the monitoring of network anomalies and the analysis of audit logs.
+
+#### **1. Detection Gaps (NIST CSF & MITRE ATT&CK)**
+*   **Observation:** The report notes that the exploit kit used a hidden iframe and a non-standard UDP port (6892) for beaconing. The "MSIE 7.0" User-Agent faking suggests the malware was actively communicating without user interaction.
+*   **Framework Reference:** **NIST CSF DE.CM (Detect - Monitor)**
+    *   *Analysis:* The organization failed to monitor for anomalies such as UDP traffic on non-standard ports (6892) or unexpected User-Agent strings in outbound browser traffic. The detection of the "Cerber Decryptor" page was likely a manual check or a specific heuristic, as the initial infection was a drive-by download.
+    *   *Mitigation:* Implement network monitoring to detect **T1571.001** (Exfiltration Over Non-Standard Port) and **T1078** (C2 via Application Layer). Use behavioral analysis to flag automated traffic patterns (like the sequential UDP beaconing to 576 addresses).
+
+#### **2. Incident Characterization (NIST CSF & NIST 800-53)**
+*   **Observation:** The report explicitly states that the purpose of the 500 kB payload and the `spotsbill[.]com` check-in are "unconfirmed." Furthermore, file encryption was not observed directly in the packet capture.
+*   **Framework Reference:** **NIST CSF DE.AE (Detect - Analyze)** and **NIST 800-53 AU-6 (Audit Record Review)**
+    *   *Analysis:* The current evidence is limited to network traffic. Without host-based analysis (memory dumps, disk forensics, or file system logs), the organization cannot confirm **T1486** (Data Encrypted for Impact) or identify the specific files encrypted.
+    *   *Mitigation:* Perform immediate host-based forensic analysis on Stewie-PC. Review **AU-6** audit records to correlate the timeline of the exploit kit execution with file system changes. Confirm which files were encrypted to assess the scope of data loss.
+
+#### **3. Vulnerability Management**
+*   **Observation:** The attack vector was a drive-by download targeting an outdated Adobe Flash Player.
+*   **Framework Reference:** **CIS Benchmarks 3.10 (CIS Controls v8.1)**
+    *   *Analysis:* While Control 13 (Vulnerability Management) is the primary control here, the specific finding relates to the lack of patching for **T1204** (Exploitation of Public-Facing Applications). The use of Flash Player 19.0.0.185 (outdated) allowed the RIG exploit kit to function.
+    *   *Mitigation:* Enforce strict patch management policies to ensure all vulnerable software (like Flash Player, which is now deprecated but was critical in 2017) is updated immediately. Disable Flash Player globally if not required.
+
+### **Summary of Open Questions (Risk Assessment)**
+Based on the report, the following risks remain unmitigated:
+1.  **Payload Functionality:** The 500 kB payload's purpose is unknown. It could be a secondary dropper or a different ransom variant.
+2.  **Data Scope:** Without confirming file encryption, the organization cannot calculate the full impact of **T1486**.
+3.  **Lateral Movement:** The report does not confirm if other hosts visited the compromised site or contacted the C2 domains.
+
+**Recommendation:** Prioritize **DE.AE** (Analyze) to characterize the unknown payloads and **DE.CM** (Monitor) to detect similar drive-by attacks on other endpoints.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 5 verified, 5 to fix, 1 not in Fortis's data
+- ⚠️ MITRE ATT&CK T1078.004: the answer calls it "Brute Force: Password Guessing", but T1078.004 is **Valid Accounts (parent technique T1078)** · [source](https://attack.mitre.org/techniques/T1078/004/)
+- ⚠️ MITRE ATT&CK T1078: the answer calls it "Command and Control: Application Layer Protocol"; that title belongs to T1071 (Application Layer Protocol), but T1078 is **Valid Accounts** · [source](https://attack.mitre.org/techniques/T1078/)
+- ⚠️ MITRE ATT&CK T1566.001: the answer calls it "Phishing: Spearphishing Attachment", but T1566.001 is **Phishing (parent technique T1566)** · [source](https://attack.mitre.org/techniques/T1566/001/)
+- ⚠️ MITRE ATT&CK T1204.002: not in Fortis's data, so it can't be checked here; the title "Exploit: Exploit Public-Facing Application" belongs to T1190 (Exploit Public-Facing Application) · [source](https://attack.mitre.org/techniques/T1204/002/)
+- ⚠️ MITRE ATT&CK T1204: not in Fortis's data, so it can't be checked here; the title "Exploitation of Public-Facing Applications" belongs to T1190 (Exploit Public-Facing Application) · [source](https://attack.mitre.org/techniques/T1204/)
+- ❓ MITRE ATT&CK T1571.001: not in Fortis's data, so it can't be checked here · [source](https://attack.mitre.org/techniques/T1571/001/)
+- ✅ MITRE ATT&CK T1486: Data Encrypted for Impact · [source](https://attack.mitre.org/techniques/T1486/)
+- ✅ MITRE ATT&CK T1053.005: Scheduled Task/Job (parent technique T1053) (sub-technique not in Fortis's data; checked parent T1053) · [source](https://attack.mitre.org/techniques/T1053/005/)
+- ✅ NIST SP 800-53 AU-6: Audit Record Review, Analysis, and Reporting · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ✅ NIST CSF DE.CM: Continuous Monitoring · [source](https://www.nist.gov/cyberframework)
+- ✅ NIST CSF DE.AE: Adverse Event Analysis · [source](https://www.nist.gov/cyberframework)
+
+**Suggested corrections (self-check):** Fortis re-checked the flagged references against its framework data and suggests:
+- Instead of T1078.004, use **TA0006: Credential Access** ✅ · [source](https://attack.mitre.org/tactics/TA0006/)
+- Instead of T1078, use **TA0011: Command and Control** ✅ · [source](https://attack.mitre.org/tactics/TA0011/)
+- Instead of T1566.001, use **TA0001: Initial Access** ✅ · [source](https://attack.mitre.org/tactics/TA0001/)
+- Instead of T1204.002, use **T1190: Exploit Public-Facing Application** ✅ · [source](https://attack.mitre.org/techniques/T1190/)
+- Instead of T1204, use **T1190: Exploit Public-Facing Application** ✅ · [source](https://attack.mitre.org/techniques/T1190/)

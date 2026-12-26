@@ -1,4 +1,4 @@
-# Reference checker: second iteration (24 Dec)
+# Reference checker: test → fix → re-test cycles (24 and 26 Dec)
 
 This is one test → find errors → fix → test again cycle. The first harness run
 (`harness-results/run-20261224-0113`) was followed by a manual check of all 18 answers.
@@ -81,3 +81,49 @@ flagged references has changed, so the model now gets different repair questions
 
 Then I'll mark each suggested correction right or wrong again and compare with
 the first run's **8 of 13 (62%)**.
+
+## 6. Cycle 2: the self-check re-test (26 Dec)
+
+New harness run: `harness-results/run-20261226-0043` (A3 and A4, 3 runs each, features on).
+I marked every suggested correction right or wrong:
+
+| | 24 Dec | 26 Dec |
+|---|---|---|
+| Suggested corrections right | 8 of 13 (62%) | **7 of 11 (64%)** |
+| From the fixed OWASP mapping (no model) | n/a | 3 of 4 |
+| Picked by the model | 8 of 13 | 4 of 7 (57%) |
+
+**What this showed**
+- The fixed OWASP mapping worked, apart from one miss caused by a **parsing bug**:
+  a bold title (`**A06:2021 Broken Access Control**`) wasn't read, so the number
+  mapping was used instead.
+- One more description was flagged as a wrong title: "A.8.8: Technical
+  vulnerabilities **include** exposed credentials".
+- **The model anchors on titles.** In all 3 of its wrong picks it chose the entry
+  whose title matched the answer's wrong title, not the one that fits the finding:
+  - CIS-12 "Monitor and Detect Intrusions" → CIS-13 Network Monitoring, when log
+    deletion is CIS-8 Audit Log Management;
+  - CWE-284 → CWE-287 Improper Authentication, for a missing *authorisation* check;
+  - A.8.1 → A.5.1 on 24 Dec.
+
+  It also ignored the right option once: 164.308(a)(2) "Audit Controls" → it picked
+  164.308(a)(1), although the checker pointed to 164.312(b).
+- **Same question, same answer:** two of the 26 Dec A3 answers are word-for-word the
+  same as 24 Dec runs 1 and 2. So before/after differences come from my code changes,
+  not chance. It also means 3 runs show less variety than expected.
+
+**Fixes:** bold OWASP titles are now read, and "include/allows/leaves" mark a
+description. There are 2 regression tests (**329 tests**). Re-checking the 24 Dec
+answers gives exactly the same table as before, so there is no regression. In the
+26 Dec answers, the A06:2021 reference now maps to A01:2025, as its title says, and
+the A.8.8 false alarm is gone.
+
+## 7. Where I stopped, and why
+
+The remaining errors are about **meaning**: does this control fit this finding?
+Examples are A06:2021 "Broken Access Control" cited for insecure deserialisation, or
+the model's title-anchored picks. A checker that compares IDs and titles can't judge
+that by design, and more title rules would only add special cases. So I stopped
+iterating the checker here and report this as a limitation. Improving the model's
+picks would need either a larger model or a human check, which is why Fortis shows
+these as *suggested* corrections and not automatic fixes.

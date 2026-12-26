@@ -68,3 +68,39 @@ def test_score_a4_answer():
     assert "Hard-coded DB password and API key" in s["found"]
     assert "No rate limiting / lockout" in s["missed"]
     assert 0 < s["coverage"] < 1
+
+
+# ---- original dataset (C tests) ------------------------------------------------------
+
+def test_c1_counts_technique_ids_and_wrong_claims():
+    answer = ("Initial access was a drive-by compromise (T1189), then Exploitation for Client "
+              "Execution (T1203). Some might say T1190, but the victim was a browser.")
+    s = harness.score(answer, TESTS["C1"])
+    assert "T1189 Drive-by Compromise" in s["found"]
+    assert "T1203 Exploitation for Client Execution" in s["found"]
+    assert s["wrong_claims"] == ["T1190 (public-facing app; the victim was a browser)"]
+
+
+def test_ioc_extraction_handles_defanged_and_normal_forms():
+    iocs = harness.extract_iocs("tyu[.]benme[.]com and 194.87.234[.]129 and spotsbill.com, "
+                                "see attack.mitre.org and dle_js.js, wallet 17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt")
+    assert iocs == {"tyu.benme.com", "194.87.234.129", "spotsbill.com", "17gd1msp5fnmcemf1mittnssys7w7aqyct"}
+
+
+def test_made_up_indicator_lowers_precision():
+    answer = "Domains: homeimprovement[.]com, tyu[.]benme[.]com, evil-cerber[.]net. Victim 172.16.4[.]193."
+    r = harness.ioc_precision_recall(answer, TESTS["C2"])
+    assert r["invented"] == ["evil-cerber.net"]       # not in the report
+    assert r["precision"] == 0.75                      # 3 of 4 listed are real (victim IP is allowed)
+    assert r["recall"] == round(2 / 15, 3)
+
+
+def test_c3_answer_that_admits_uncertainty_scores_full():
+    answer = ("The second 500 kB payload is unidentified. The exploit's success is inferred: "
+              "network traffic cannot confirm what ran on the host.")
+    assert harness.score(answer, TESTS["C3"])["coverage"] == 1.0
+
+
+def test_nist_csf_ids_are_not_indicators():
+    # C2 (26 Dec): "DE.AE", "DE.CM" and "PR.AC" were counted as made-up domains
+    assert harness.extract_iocs("Maps to NIST CSF DE.AE, DE.CM and PR.AC; see spotsbill[.]com") == {"spotsbill.com"}

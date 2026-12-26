@@ -56,6 +56,7 @@ def query_frameworks(query: str, top_k: int, framework: Optional[str] = None) ->
     )
     return _flatten(result)
 
+
 def get_framework_entries(framework: str) -> List[Dict]:
     """Every stored entry of one framework, unranked (used by
     core/framework_router.py to return small frameworks in full)."""
@@ -63,6 +64,7 @@ def get_framework_entries(framework: str) -> List[Dict]:
     docs = result.get("documents") or []
     metas = result.get("metadatas") or []
     return [{"text": d, "metadata": m, "distance": None} for d, m in zip(docs, metas)]
+
 
 def seed_framework_chunks(framework: str, chunks: List[Dict[str, str]], force: bool = False) -> None:
     """chunks: list of dicts with at least {"id": control_id, "text": control_text}.
@@ -75,8 +77,18 @@ def seed_framework_chunks(framework: str, chunks: List[Dict[str, str]], force: b
     existing = _frameworks.get(where={"framework": framework})
     if existing["ids"]:
         if not force:
-            return  # already seeded, leave as-is
-        _frameworks.delete(ids=existing["ids"])
+            # Stage 3: add entries that are new in core/frameworks/*.json (e.g. T1189,
+            # added 26 Dec), so an existing install gets them too. Before, an already
+            # seeded framework was left as-is, so new entries only reached fresh installs.
+            # A verbatim official document the user loaded is never mixed with built-ins.
+            if any(m.get("source_type") == "verbatim_official" for m in existing["metadatas"]):
+                return
+            have = set(existing["ids"])
+            chunks = [c for c in chunks if f"{framework}::{c['id']}" not in have]
+            if not chunks:
+                return  # already seeded, nothing new
+        else:
+            _frameworks.delete(ids=existing["ids"])
 
     ids = [f"{framework}::{c['id']}" for c in chunks]
     texts = [c["text"] for c in chunks]

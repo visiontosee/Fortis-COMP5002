@@ -262,3 +262,30 @@ def test_bare_owasp_ids_follow_the_answers_edition():
     assert r["status"] == "wrong_edition" and r["replacement"] == "A04:2025"
     new = "Based on the OWASP Top 10:2025:\n### 2. Security Misconfiguration (A02)"
     assert _status(new, "A02:2025")["status"] == "verified"
+
+
+# ---- fixes after the harness run of 26 Dec ---------------------------------------------
+
+def test_description_with_include_is_not_a_title():
+    # A4 on (26 Dec): "A.8.8: Technical vulnerabilities include exposed credentials"
+    text = "**ISO/IEC 27001 A.8.8:** Technical vulnerabilities include exposed credentials."
+    assert _status(text, "A.8.8")["status"] == "verified"
+
+
+def test_bold_owasp_title_is_read():
+    # A4 on (26 Dec): the bold title was missed, so the number mapping gave A03:2025
+    text = "*   **OWASP Top 10 2021:** **A06:2021 Broken Access Control** (often coupled with RCE)"
+    r = _status(text, "A06:2021")
+    assert r["claim"] == "Broken Access Control"
+    assert r["replacement"] == "A01:2025"
+
+
+# ---- ATT&CK data gap found with the original dataset (26 Dec) ------------------------
+
+def test_drive_by_compromise_is_in_the_data():
+    # C1/C2: T1189 wasn't in Fortis's data, so it could only be "corrected" to T1190
+    r = _status("Initial access: T1189 (Drive-by Compromise) via a compromised site.", "T1189")
+    assert r["status"] == "verified"
+    r = _status("T1189 (Exploit Public-Facing Application)", "T1189")
+    assert r["status"] == "wrong_title"
+    assert r["official_title"] == "Drive-by Compromise"

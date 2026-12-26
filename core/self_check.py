@@ -11,8 +11,9 @@ What this does after an answer, without the user asking:
 2. Reference repair: for each reference the checker flagged, take the sentence
    it was used in, find candidate entries from Fortis's own data that match
    that sentence, and ask the model to pick the right one (or NONE).
-   The pick is then checked: it must be one of the offered candidates, so the
-   model can't invent a new ID. Only checked picks are shown, as
+   The cited ID itself is one of the options, because sometimes only its title
+   is wrong. The pick is then checked: it must be one of the offered candidates,
+   so the model can't invent a new ID. Only checked picks are shown, as
    "Suggested corrections".
    Old OWASP editions are the exception: the reference checker already knows
    the 2025 replacement from the official mapping, so the model isn't asked
@@ -96,7 +97,8 @@ def build_repair_prompt(problems: List[Dict]) -> List[Dict[str, str]]:
     lines = [
         "You are checking framework references in a security answer. For each numbered "
         "problem, choose the ONE option whose title best matches what the sentence is about, "
-        "or NONE if no option fits. Reply with one line per problem, in the form "
+        "or NONE if no option fits. An option with the same ID as the wrong reference means "
+        "the ID was right and only its title was wrong. Reply with one line per problem, in the form "
         "`<number>: <option ID or NONE>`, and nothing else.",
         "",
     ]
@@ -136,9 +138,15 @@ async def repair_references(
     problems = []
     for ref in flagged[:MAX_REPAIRS]:
         sentence = _sentence_around(answer, ref.get("pos", 0))
-        candidates = [c for c in _candidates(ref, sentence) if c != ref["id"]]
+        candidates = _candidates(ref, sentence)
+        # The cited ID itself stays an option when it's in Fortis's data: sometimes the
+        # ID is right and only the title is wrong ("T1189 (Exploit Public-Facing
+        # Application)"). Without this, the model was forced to replace a correct ID
+        # (C2, 26 Dec: T1189 -> T1190 twice).
+        index = reference_checker.load_index()[ref["framework"]]
+        if ref["id"] in index and ref["id"] not in candidates:
+            candidates.append(ref["id"])
         if candidates:
-            index = reference_checker.load_index()[ref["framework"]]
             problems.append({"ref": ref, "sentence": sentence, "candidates": candidates, "index": index})
     choices = {}
     if problems:
@@ -163,5 +171,8 @@ async def repair_references(
         entry = p["index"][chosen]
         url = reference_checker._official_url(p["ref"]["framework"], chosen, entry["url"])
         link = f" · [source]({url})" if url else ""
-        lines.append(f"- Instead of {p['ref']['id']}, use **{chosen}: {entry['title']}** ✅{link}")
+        if chosen == p["ref"]["id"]:
+            lines.append(f"- Keep {chosen}, but its title is **{entry['title']}** ✅{link}")
+        else:
+            lines.append(f"- Instead of {p['ref']['id']}, use **{chosen}: {entry['title']}** ✅{link}")
     return "\n".join(lines)

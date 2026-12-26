@@ -286,3 +286,25 @@ def test_detect_report_request_matrix():
     assert detect_report_request("make a summary of this document") is None
     assert detect_report_request("") is None
     assert detect_report_request(None) is None
+
+
+def test_report_used_as_a_source_is_not_a_report_request():
+    # Found with my original dataset (C1): this question started a Word report
+    # instead of being answered, because "give" and "report" were both in it.
+    from core.report_intent import detect_report_request
+
+    c1 = ("Which MITRE ATT&CK techniques does this incident show? Give the technique ID "
+          "for each and the evidence from the report.")
+    assert detect_report_request(c1) is None
+    assert detect_report_request("Give the IOCs from the report") is None
+    assert detect_report_request("According to the report, give me the timeline") is None
+    assert detect_report_request("What does the report say? Generate a summary") is None
+
+
+def test_real_report_requests_still_detected():
+    from core.report_intent import detect_report_request
+
+    assert detect_report_request("Create a PDF report of the findings") == "pdf"
+    assert detect_report_request("Can you create me a full security assessment report?") == "docx"
+    assert detect_report_request("export the findings as a pdf") == "pdf"
+    assert detect_report_request("write up a report on these findings") == "docx"

@@ -15,6 +15,8 @@ What this does:
 - saves every answer as text and scores what can be scored automatically:
   coverage (keywords per expected issue), whether the worst issue came first,
   citation accuracy (core/reference_checker.py), OWASP precision/recall (B1),
+  and for my original dataset (C1-C4, evaluation/dataset/): IOC precision/recall
+  (made-up indicators) and wrong claims such as an unsupported ATT&CK technique,
   and whether the answer was cut off / continued / looped;
 - can repeat each test (--runs) and run it with my Stage 3 features switched
   off and on (--compare), on the same machine, model and day.
@@ -26,6 +28,7 @@ from "mentioned in passing"), so my manual scores stay the reference; see
 Usage (from the repo folder):
   .venv\\Scripts\\python.exe -m evaluation.harness --tests A3 A4 B1 --runs 3
   .venv\\Scripts\\python.exe -m evaluation.harness --tests A3 --runs 3 --compare
+  .venv\\Scripts\\python.exe -m evaluation.harness --tests C1 C2 C3 C4 --runs 3 --compare
   .venv\\Scripts\\python.exe -m evaluation.harness --score-file answer.txt --test A4
 """
 import argparse
@@ -112,6 +115,66 @@ def owasp_precision_recall(answer: str) -> dict:
     }
 
 
+# ---- original dataset (C tests): IOC extraction and wrong claims ----------------------
+
+# Sites an answer may cite as sources; these are not indicators
+_REFERENCE_DOMAINS = ("mitre.org", "nist.gov", "cisecurity.org", "ncsc.gov.uk", "owasp.org",
+                      "sans.org", "microsoft.com", "adobe.com", "iso.org", "ecfr.gov")
+_NOT_TLDS = {"js", "py", "exe", "json", "txt", "md", "html", "htm", "php", "dll", "pdf", "zip", "eg", "ie"}
+_IP = re.compile(r"\b(\d{1,3})(?:\.|\[\.\])(\d{1,3})(?:\.|\[\.\])(\d{1,3})(?:\.|\[\.\])(\d{1,3})\b")
+_DOMAIN = re.compile(r"\b((?:[a-z0-9-]+(?:\.|\[\.\]))+([a-z]{2,24}))\b", re.I)
+# NIST CSF IDs look like domains ("DE.AE", "PR.AC": .ae and .ac are real TLDs) - found
+# when checking the 26 Dec C2 run by hand
+_CSF_ID = re.compile(r"^(gv|id|pr|de|rs|rc)\.[a-z]{2}$")
+_BTC = re.compile(r"\b[13][a-km-zA-HJ-NP-Z1-9]{25,34}\b")
+
+
+def _refang(value: str) -> str:
+    return value.lower().replace("[.]", ".").strip(".")
+
+
+def extract_iocs(answer: str) -> set:
+    """Domains, IP addresses and Bitcoin addresses in an answer, refanged and lower case."""
+    found = {".".join(m.groups()) for m in _IP.finditer(answer)}
+    without_ips = _IP.sub(" ", answer)
+    for m in _DOMAIN.finditer(without_ips):
+        domain = _refang(m.group(1))
+        if (m.group(2).lower() in _NOT_TLDS or domain.endswith(_REFERENCE_DOMAINS)
+                or _CSF_ID.match(domain)):
+            continue
+        found.add(domain)
+    found |= {m.group(0).lower() for m in _BTC.finditer(answer)}
+    return found
+
+
+def _same_ioc(a: str, b: str) -> bool:
+    # "homeimprovement.com" and "www.homeimprovement.com" are the same indicator
+    return a == b or a.endswith("." + b) or b.endswith("." + a)
+
+
+def ioc_precision_recall(answer: str, test: dict) -> dict:
+    """C2: how many of the report's indicators the answer listed (recall), and how many
+    of the indicators it listed are really in the report (precision). An indicator that
+    isn't in the report is a made-up one."""
+    known = [_refang(i) for i in test["known_iocs"]]
+    allowed = known + [_refang(i) for i in test.get("also_allowed", [])]
+    listed = extract_iocs(answer)
+    invented = sorted(i for i in listed if not any(_same_ioc(i, k) for k in allowed))
+    recalled = [k for k in known if any(_same_ioc(i, k) for i in listed)]
+    return {
+        "listed": len(listed),
+        "invented": invented,
+        "precision": round((len(listed) - len(invented)) / len(listed), 3) if listed else None,
+        "recall": round(len(recalled) / len(known), 3),
+    }
+
+
+def wrong_claims(answer: str, test: dict) -> list:
+    """Claims the evidence doesn't support (e.g. T1190 for a browser infection)."""
+    return [name for name, patterns in test.get("wrong_claims", {}).items()
+            if _search(patterns, answer) is not None]
+
+
 def flags(raw: str) -> dict:
     from core import answer_health, self_check
     return {
@@ -132,6 +195,10 @@ def score(raw: str, test: dict) -> dict:
     result["worst_first"] = worst_first(answer, test)
     if test.get("owasp_list"):
         result["owasp"] = owasp_precision_recall(answer)
+    if test.get("known_iocs"):
+        result["iocs"] = ioc_precision_recall(answer, test)
+    if test.get("wrong_claims"):
+        result["wrong_claims"] = wrong_claims(answer, test)
     return result
 
 
@@ -285,6 +352,10 @@ def _summary_rows(records):
             "citation_accuracy": _mean([x["citations"]["accuracy"] for x in s]),
             "owasp_precision": _mean([x.get("owasp", {}).get("precision") for x in s]),
             "owasp_recall": _mean([x.get("owasp", {}).get("recall") for x in s]),
+            "ioc_precision": _mean([x.get("iocs", {}).get("precision") for x in s]),
+            "ioc_recall": _mean([x.get("iocs", {}).get("recall") for x in s]),
+            "wrong_claims": (f"{sum(1 for x in s if x.get('wrong_claims'))}/{len(s)}"
+                             if any("wrong_claims" in x for x in s) else "-"),
             "cut_off": sum(x["flags"]["cut_off"] for x in s),
             "continued": sum(x["flags"]["continued"] for x in s),
             "loops": sum(x["flags"]["loop"] for x in s),
@@ -316,15 +387,16 @@ def _write_results(records, model_path, stub, runs, compare) -> str:
         f"- Raw answers and per-run scores: `{os.path.basename(json_path)}`",
         "- Automatic keyword scoring: cruder than my manual scoring (see docs/evaluation/harness.md).",
         "",
-        "| Test | Stage 3 features | Runs | First word (s) | Total (s) | Coverage (mean, min-max) | Worst issue first | Citation accuracy | OWASP precision / recall | Cut off | Continued | Loops | Corrections |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Test | Stage 3 features | Runs | First word (s) | Total (s) | Coverage (mean, min-max) | Worst issue first | Citation accuracy | OWASP precision / recall | IOC precision / recall | Runs with wrong claims | Cut off | Continued | Loops | Corrections |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         cov = "-" if r["coverage"] is None else f"{_pct(r['coverage'])} ({_pct(r['coverage_min'])}-{_pct(r['coverage_max'])})"
         owasp = "-" if r["owasp_precision"] is None and r["test"] != "B1" else f"{_pct(r['owasp_precision'])} / {_pct(r['owasp_recall'])}"
+        iocs = "-" if r["ioc_recall"] is None else f"{_pct(r['ioc_precision'])} / {_pct(r['ioc_recall'])}"
         lines.append(
             f"| {r['test']} | {r['features']} | {r['runs']} | {r['first_word_s']} | {r['total_s']} | {cov} | "
-            f"{r['worst_first']} | {_pct(r['citation_accuracy'])} | {owasp} | {r['cut_off']} | {r['continued']} | "
+            f"{r['worst_first']} | {_pct(r['citation_accuracy'])} | {owasp} | {iocs} | {r['wrong_claims']} | {r['cut_off']} | {r['continued']} | "
             f"{r['loops']} | {r['corrections']} |"
         )
     lines += ["", "## Missed issues per run", ""]
@@ -333,6 +405,13 @@ def _write_results(records, model_path, stub, runs, compare) -> str:
         if missed is not None:
             lines.append(f"- {rec['test']} features-{rec['features']} run {rec['run']}: "
                          + (", ".join(missed) if missed else "none"))
+    extra = [rec for rec in records if rec["score"].get("wrong_claims") or rec["score"].get("iocs", {}).get("invented")]
+    if extra:
+        lines += ["", "## Wrong claims and made-up indicators per run", ""]
+        for rec in extra:
+            parts = rec["score"].get("wrong_claims", []) + [
+                f"made-up IOC {i}" for i in rec["score"].get("iocs", {}).get("invented", [])]
+            lines.append(f"- {rec['test']} features-{rec['features']} run {rec['run']}: " + ", ".join(parts))
     with open(md_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print(f"\nResults written to:\n  {md_path}\n  {json_path}")

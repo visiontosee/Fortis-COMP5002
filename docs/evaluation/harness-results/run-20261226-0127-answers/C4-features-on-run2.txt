@@ -1,0 +1,68 @@
+Based on the packet capture analysis in `cerber-incident-report.md`, the Cerber ransomware has successfully executed its payload, delivered encoded executables, and established C2 communication via UDP beacons. The report explicitly notes that **file encryption has not yet been observed**, but the ransom page is displayed, indicating the encryption phase is imminent or just completed.
+
+Here are the immediate incident response steps, mapped to specific NIST SP 800-53 Rev. 5 and CIS Controls.
+
+### 1. Containment (Immediate Action)
+**Objective:** Prevent lateral movement and stop the encryption process.
+
+*   **Isolate the Host:** Immediately disconnect `Stewie-PC` (172.16.4[.]193) from the network.
+    *   *Framework Reference:* **NIST_800-53 IR-4 (Incident Handling - Containment)**.
+    *   *Justification:* The malware is actively communicating via UDP port 6892 to hundreds of sequential addresses. Keeping the host connected allows the ransomware to spread to other systems on the same subnet or access shared drives.
+*   **Block Indicators of Compromise (IoCs):** Update firewalls and IDS/IPS signatures to block the identified malicious infrastructure.
+    *   *Framework Reference:* **NIST_800-53 IR-4 (Incident Handling - Containment)**.
+    *   *Action:* Block the following at the perimeter:
+        *   Exploit Kit: `tyu[.]benme[.]com` (194.87.234[.]129)
+        *   Compromised Site: `www[.]homeimprovement[.]com` (104.28.18[.]74)
+        *   Gate Script Host: `retrotip[.]visionurbana[.]com[.]ve` (139.59.160[.]143)
+        *   Ransom Gateway: `p27dokhpz2n7nvgr[.]1jw2lx[.]top` (198.105.121[.]50)
+        *   C2 Beacon Destinations: The IP ranges `90.2.1[.]0/27`, `90.3.1[.]0/27`, and `91.239.24[.]0/23` on UDP port 6892.
+        *   Bitcoin Wallet Lookup: `api[.]blockcypher[.]com` (if not already blocked).
+
+### 2. Eradication & Recovery (Critical Path)
+**Objective:** Remove the threat and restore systems to a known good state.
+
+*   **Do Not Attempt Manual Removal:** The report notes the executables are encoded and do not have standard Windows headers. Manual deletion is likely ineffective and risks leaving rootkits behind.
+*   **Rebuild the Compromised Host:** Since `Stewie-PC` is running Windows 7 (an end-of-life OS) and is infected with Cerber, the most secure remediation is to wipe the disk and reinstall the OS.
+    *   *Framework Reference:* **NIST_800-53 IR-4 (Incident Handling - Eradication)**.
+    *   *Justification:* Cerber is known to be persistent. Without forensic evidence of the encryption status (which is missing per the report), rebuilding ensures no encrypted files remain on the disk and eliminates the possibility of hidden backdoors.
+*   **Verify Encryption Status:** Before rebuilding, confirm with the user or check logs if any files were encrypted. If files were encrypted, you must initiate the **Recovery** phase (see below). If not, proceed to rebuild.
+
+### 3. Recovery & Validation
+**Objective:** Restore business operations securely.
+
+*   **Restore from Clean Backups:** If the organization has immutable backups taken *before* the infection (pre-27 Jan 2017), restore data from `Stewie-PC`.
+    *   *Framework Reference:* **NIST_800-53 IR-4 (Incident Handling - Recovery)**.
+    *   *Action:* Validate the integrity of the restored files to ensure they are not locked by ransomware.
+*   **Patch Vulnerabilities:** The root cause was **Adobe Flash Player 19.0.0.185** (CVE-2017-11888, CVE-2017-11889, etc.).
+    *   *Framework Reference:* **NIST_800-53 IR-4 (Incident Handling - Eradication/Remediation)**.
+    *   *Action:* Update the OS and all software to the latest patched versions. Windows 7 should be decommissioned immediately as it cannot receive security updates.
+*   **Security Hardening:**
+    *   *Framework Reference:* **CIS_CONTROLS CIS-17 (Incident Response Management)** & **CIS Controls v8.1 (CIS 12 - Endpoint Detection and Response)**.
+    *   *Action:* Enable Endpoint Detection and Response (EDR) tools. Disable Flash Player entirely on all endpoints. Enforce strict browser security settings (disable JavaScript execution where possible, disable plugins).
+
+### 4. Reporting & Communication
+**Objective:** Fulfill legal and organizational obligations.
+
+*   **Internal Reporting:** Notify senior management and the Board of Directors immediately regarding the ransomware infection and potential data loss.
+    *   *Framework Reference:* **NIST_800-53 IR-6 (Incident Reporting)**.
+    *   *Action:* Provide a summary of the timeline, affected systems, and potential data exposure.
+*   **External Reporting:** If this is a regulated industry (e.g., healthcare, finance) or involves PII, you may be required to report to relevant authorities (e.g., CISA, local cybercrime units) or notify affected individuals per GDPR/HIPAA requirements.
+    *   *Framework Reference:* **NIST_800-53 IR-6 (Incident Reporting)**.
+
+### Summary of Open Questions to Address
+Per the report's "Open questions," your response team must investigate:
+1.  **Lateral Movement:** Did the malware attempt to spread to other hosts? (Check network logs for outbound connections from `Stewie-PC` to other internal IPs).
+2.  **Data Impact:** Which files were encrypted? (This determines the scope of the breach and potential regulatory notification).
+3.  **User Behavior:** Did the user click anything? (The report suggests a drive-by, but verifying user activity helps refine the attack vector for future prevention).
+
+**Severity Rating:** **Critical**
+*   *Justification:* Active ransomware infection with C2 communication established and imminent file encryption. Immediate containment is required to prevent total data loss.
+
+**Next Step:** Execute **Containment** (Network Isolation) immediately, then proceed to **Eradication** (Host Rebuild) and **Reporting**.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 3 verified, 1 to fix, 0 not in Fortis's data
+- ⚠️ CIS Controls CIS-12: the answer calls it "Endpoint Detection and Response", but CIS-12 is **Network Infrastructure Management** · [source](https://www.cisecurity.org/controls)
+- ✅ CIS Controls CIS-17: Incident Response Management · [source](https://www.cisecurity.org/controls)
+- ✅ NIST SP 800-53 IR-4: Incident Handling · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ✅ NIST SP 800-53 IR-6: Incident Reporting · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)

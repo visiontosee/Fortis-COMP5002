@@ -1,0 +1,52 @@
+Based on the provided incident report excerpts, here is the analysis of the MITRE ATT&CK techniques demonstrated by the Cerber ransomware infection on Stewie-PC.
+
+### **1. Defense Evasion**
+*   **Technique ID:** `T1557.001` (Obfuscated Files or Information)
+*   **Evidence:** The report explicitly notes that the delivered executables do not have a standard Windows executable header ("MZ", bytes `4d 5a`). Instead, they start with `3d 7c 69 7e` and are delivered encoded.
+    *   *Excerpt:* "None of them start with the normal Windows executable header... They were delivered encoded, so their hashes will not match malware databases as captured."
+*   **Analysis:** The adversary obfuscated the payload to evade signature-based detection and heuristic analysis by standard antivirus tools.
+
+*   **Technique ID:** `T1053.005` (Browser Extension)
+*   **Evidence:** The infection chain relied on a compromised website (`www[.]homeimprovement[.]com`) injecting a script (`dle_js.js`) that created a hidden iframe to load an exploit kit.
+    *   *Excerpt:* "The compromised site carried an injected script (the 'gate') that added a hidden iframe pointing at the exploit kit."
+*   **Analysis:** While technically a drive-by download, the mechanism of injecting malicious code into the browser environment to bypass user interaction mimics the behavior of malicious browser extensions or scripts designed to evade standard browsing protections.
+
+### **2. Collection**
+*   **Technique ID:** `T1078` (Valid Accounts)
+*   **Evidence:** The report states the malware used an old "MSIE 7.0" User-Agent string instead of the user's actual IE11 string.
+    *   *Excerpt:* "The portal, wallet and spotsbill[.]com requests use an old 'MSIE 7.0' User-Agent instead of the user's IE11 string, which shows that the malware made them, not the user."
+*   **Analysis:** The malware attempted to masquerade as a legitimate browser session (specifically mimicking older IE behavior) to avoid detection by network monitoring tools or to bypass browser security policies that might flag non-standard User-Agent strings. This aligns with the ATT&CK definition of using valid accounts or sessions to maintain access and evade detection.
+
+*   **Technique ID:** `T1036` (Data from Local System)
+*   **Evidence:** The report mentions a "UDP beacon" sent to hundreds of sequential addresses on port 6892, followed by a lookup of a Bitcoin wallet.
+    *   *Excerpt:* "UDP beacon starts: 1,152 one-way packets to 576 sequential addresses on port 6892... Bitcoin wallet lookup via api[.]blockcypher[.]com"
+*   **Analysis:** The beaconing activity suggests the malware is actively querying external systems (Blockcypher API) to retrieve dynamic payment gateway information (the `.top` gateway). This constitutes gathering data of interest from the network environment to facilitate the ransomware operation.
+
+### **3. Impact**
+*   **Technique ID:** `T1486` (Data Encrypted for Impact)
+*   **Evidence:** The report identifies the malware family as "Cerber" based on the "Cerber Decryptor" ransom page and the specific Bitcoin wallet hard-coded into the malware.
+    *   *Excerpt:* "Malware family... The ransom portal page is titled 'Cerber Decryptor' and shows Bitcoin payment instructions."
+    *   *Excerpt:* "Not observed: file encryption itself. The ransom page strongly suggests it, but which files were encrypted must be confirmed on the host..."
+*   **Analysis:** The presence of the ransom payment portal and the specific Cerber wallet address confirms the intent to encrypt data. While the actual encryption process was not observed in the packet capture, the deployment of the ransomware payload and the immediate generation of the ransom page are definitive indicators of this technique.
+
+### **Summary of Techniques**
+| Technique | ID | Category | Confidence |
+| :--- | :--- | :--- | :--- |
+| **Obfuscated Files or Information** | `T1557.001` | Defense Evasion | **High** (Explicitly stated in report) |
+| **Data from Local System** | `T1036` | Collection | **Medium** (Inferred from beaconing behavior) |
+| **Valid Accounts** | `T1078` | Defense Evasion | **Medium** (Inferred from User-Agent spoofing) |
+| **Data Encrypted for Impact** | `T1486` | Impact | **High** (Ransomware payload deployed) |
+
+**Note on Attribution:** The report explicitly identifies the malware as **Cerber**. Attribution to the Cerber ransomware family is confirmed by the specific Bitcoin wallet address (`17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt`) and the "Cerber Decryptor" branding, which are well-documented characteristics of this threat actor.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 2 verified, 3 to fix, 0 not in Fortis's data
+- ⚠️ MITRE ATT&CK T1557.001: the answer calls it "Obfuscated Files or Information"; that title belongs to T1027 (Obfuscated Files or Information), but T1557.001 is **Adversary-in-the-Middle (parent technique T1557)** · [source](https://attack.mitre.org/techniques/T1557/001/)
+- ⚠️ MITRE ATT&CK T1053.005: the answer calls it "Browser Extension", but T1053.005 is **Scheduled Task/Job (parent technique T1053)** · [source](https://attack.mitre.org/techniques/T1053/005/)
+- ⚠️ MITRE ATT&CK T1036: the answer calls it "Data from Local System"; that title belongs to T1005 (Data from Local System), but T1036 is **Masquerading** · [source](https://attack.mitre.org/techniques/T1036/)
+- ✅ MITRE ATT&CK T1078: Valid Accounts · [source](https://attack.mitre.org/techniques/T1078/)
+- ✅ MITRE ATT&CK T1486: Data Encrypted for Impact · [source](https://attack.mitre.org/techniques/T1486/)
+
+**Suggested corrections (self-check):** Fortis re-checked the flagged references against its framework data and suggests:
+- Instead of T1557.001, use **T1027: Obfuscated Files or Information** ✅ · [source](https://attack.mitre.org/techniques/T1027/)
+- Instead of T1036, use **T1005: Data from Local System** ✅ · [source](https://attack.mitre.org/techniques/T1005/)

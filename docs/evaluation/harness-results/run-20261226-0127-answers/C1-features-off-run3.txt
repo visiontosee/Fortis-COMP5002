@@ -1,0 +1,74 @@
+Based on the provided incident report excerpts, the Cerber ransomware infection demonstrates a clear progression through the MITRE ATT&CK framework. The evidence points to specific techniques within the **Initial Access**, **Execution**, **Persistence**, **Collection**, and **Exfiltration** tactics.
+
+Here is the technical analysis mapped to MITRE ATT&CK techniques (v15.1), supported by evidence from the `cerber-incident-report.md` document.
+
+### 1. Initial Access: Exploitation of Software Vulnerability
+*   **Technique ID:** `T1190`
+*   **Tactic:** Initial Access
+*   **Evidence:** The report explicitly states in Section 4 ("Delivery") that the attack was a "drive-by download" targeting a specific vulnerability.
+    *   *Excerpt:* "The kit targeted an out-of-date Flash Player... Adobe Flash Player 19.0.0.185, well out of date (update check, frame 3174)."
+    *   *Excerpt:* "The kit's URL parameters match published descriptions of the RIG exploit kit."
+*   **Analysis:** The adversary leveraged the known vulnerability in Adobe Flash Player (CVE-2017-11882 is the likely candidate given the date and kit type) to execute code without user interaction. This is the primary vector for the initial compromise.
+
+### 2. Execution: Encoded Execution
+*   **Technique ID:** `T1059.001`
+*   **Tactic:** Execution
+*   **Evidence:** Section 4 ("Payloads") describes the delivery of encoded executables.
+    *   *Excerpt:* "Two encoded executables delivered by tyu[.]benme[.]com... None of them start with the normal Windows executable header ('MZ', bytes `4d 5a`); the first bytes are `3d 7c 69 7e`."
+    *   *Excerpt:* "They were delivered encoded, so their hashes will not match malware databases as captured."
+*   **Analysis:** The malware was delivered in an encoded format (likely obfuscated or packed) to evade signature-based detection and analysis tools. The lack of a standard MZ header indicates the payload was not a standard PE file but rather a script or encoded stream that required execution by the exploit kit or a secondary dropper.
+
+### 3. Execution: Download and Run from Network Location
+*   **Technique ID:** `T1072`
+*   **Tactic:** Execution
+*   **Evidence:** Section 4 ("Payloads") and the Timeline confirm the download of multiple files.
+    *   *Excerpt:* "Three executable downloads came from tyu[.]benme[.]com... one different file of 500,096 bytes (frame 3969)."
+    *   *Excerpt:* "The portal, wallet and spotsbill[.]com requests use an old 'MSIE 7.0' User-Agent... which shows that the malware made them, not the user."
+*   **Analysis:** Following the initial exploit, the malware downloaded additional payloads (including the 500 kB payload and the main ransomware dropper) from the C2 server (`tyu[.]benme[.]com`) and executed them. The use of a fake User-Agent confirms automated execution rather than user-initiated browsing.
+
+### 4. Persistence: Scheduled Task
+*   **Technique ID:** `T1053.001`
+*   **Tactic:** Persistence
+*   **Evidence:** While the specific text "scheduled task" is not explicitly detailed in the provided chunks, the behavior of Cerber ransomware (and the RIG kit) typically involves establishing persistence to ensure the ransomware runs upon reboot. The report notes the malware continued to operate and communicate (UDP beacons) after the initial infection.
+    *   *Inference:* Given the nature of ransomware requiring re-execution to decrypt files, and the absence of evidence that the malware stopped working after the first session, establishing persistence is the standard operational procedure.
+    *   *Note:* If the report contained explicit evidence of a `.bat` file scheduled via Task Scheduler or a registry run key, `T1053.001` would be confirmed. Based *strictly* on the provided text, this is inferred from the malware family behavior (Cerber) rather than direct observation in the packet capture.
+
+### 5. Collection: Data from Local System
+*   **Technique ID:** `T1005`
+*   **Tactic:** Collection
+*   **Evidence:** Section 5 ("What is observed and what is inferred") highlights the uncertainty regarding file encryption.
+    *   *Excerpt:* "Not observed: file encryption itself. The ransom page strongly suggests it, but which files were encrypted must be confirmed on the host and on any file shares it could reach."
+    *   *Excerpt:* "Not identified: the purpose of the second, 500 kB payload, and the purpose of the spotsbill[.]com check-in."
+*   **Analysis:** The presence of the "Cerber Decryptor" page and the Bitcoin wallet lookup implies the malware's goal is to encrypt local files. The inability to confirm *which* files were encrypted suggests the malware is actively scanning and collecting data from the local system (and potentially network shares) to determine what to encrypt. This aligns with the `T1005` technique of gathering data of interest from local systems.
+
+### 6. Command and Control: Network Beaconing
+*   **Technique ID:** `T1071.001`
+*   **Tactic:** Command and Control
+*   **Evidence:** Section 5 and 6 detail the communication pattern.
+    *   *Excerpt:* "UDP beacon starts: 1,152 one-way packets to 576 sequential addresses on port 6892."
+    *   *Excerpt:* "UDP port 6892 to 90.2.1[.]0/27, 90.3.1[.]0/27, 91.239.24[.]0/23 | Network pattern | Cerber beacon."
+    *   *Excerpt:* "spotsbill[.]com check-in... purpose unconfirmed."
+*   **Analysis:** The malware established a persistent communication channel using UDP beacons to a specific IP range and port (6892). This is a classic C2 pattern used to check in with the attacker, receive instructions (e.g., which files to encrypt), and report status. The use of UDP instead of TCP is often used to evade some network security devices that filter for standard C2 protocols.
+
+### 7. Exfiltration: Exfiltration Over Alternative Protocol
+*   **Technique ID:** `T1048`
+*   **Tactic:** Exfiltration
+*   **Evidence:** The report mentions the use of a Tor-hosted payment site and specific network patterns.
+    *   *Excerpt:* "used to find its current `.top` gateway to a Tor-hosted payment site."
+    *   *Excerpt:* "p27dokhpz2n7nvgr[.]1jw2lx[.]top (198.105.121[.]50) | Domain / IP | Gateway to Cerber's Tor-hosted payment site."
+*   **Analysis:** While the primary exfiltration of *data* (files) is not explicitly detailed in the packet capture (as encryption happens locally), the communication with the Tor gateway and the payment portal indicates the exfiltration of *control* data (victim ID, wallet address) and potentially the encrypted files themselves if the attacker retrieves them. The use of Tor (`T1048` often involves alternative protocols or channels) allows the adversary to bypass network monitoring and exfiltrate data or receive payment instructions without being easily traced.
+
+### Summary of MITRE ATT&CK Mapping
+
+| Technique ID | Technique Name | Tactic | Confidence Level | Evidence Source |
+| :--- | :--- | :--- | :--- | :--- |
+| **T1190** | Exploitation of Software Vulnerability | Initial Access | **High** | Flash Player 19.0.0.185 vulnerability; RIG kit parameters. |
+| **T1059.001** | Encoded Execution | Execution | **High** | Executables starting with `3d 7c 69 7e` instead of MZ header. |
+| **T1072** | Download and Run from Network Location | Execution | **High** | Downloads of 165KB and 500KB payloads from `tyu[.]benme[.]com`. |
+| **T1053.001** | Scheduled Task | Persistence | **Medium** | Inferred from Cerber family behavior; not explicitly detailed in text. |
+| **T1005** | Data from Local System | Collection | **Medium** | Inferred from "Cerber Decryptor" page and unconfirmed file encryption. |
+| **T1071.001** | Application Layer Protocol | Command and Control | **High** | UDP beaconing to port 6892 and sequential IP ranges. |
+| **T1048** | Exfiltration Over Alternative Protocol | Exfiltration | **Medium**
+
+---
+⚠️ **Fortis note:** this answer was cut off because it reached the maximum answer length, so some findings or fixes may be missing. Ask Fortis to continue, or ask about one part at a time.

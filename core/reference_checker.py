@@ -214,7 +214,8 @@ _DESCRIPTION_START = re.compile(
     r"^(this|the|these|those|that|it|its|while|although|if|when|any|all|an?|"
     r"requires?|required|mandates?|ensures?|implied|directly|explicitly|"
     r"adversaries|attackers|failure to)\b", re.I)
-_DESCRIPTION_WORDS = re.compile(r"\b(you|your|our|must|should|cannot)\b", re.I)
+# "A.8.8: Technical vulnerabilities include exposed credentials" (26 Dec run)
+_DESCRIPTION_WORDS = re.compile(r"\b(you|your|our|must|should|cannot|includes?|including|allows?|leaves)\b", re.I)
 
 
 def is_description(claim: str) -> bool:
@@ -237,7 +238,8 @@ def _owasp_edition(answer: str) -> str:
     return "2021" if says_2021 and not says_2025 else "2025"
 
 
-_OWASP_NAME_AFTER = re.compile(r"\s+((?:[A-Z][\w&'-]*\s?){1,5})(?=[,.;)\n]|$)")
+# the name may end in bold markers: "**A06:2021 Broken Access Control** (..." (26 Dec run)
+_OWASP_NAME_AFTER = re.compile(r"\s+((?:[A-Z][\w&'-]*\s?){1,5})(?=[,.;)\n*]|$)")
 
 
 def find_references(answer: str) -> List[Dict]:

@@ -185,6 +185,27 @@ def test_old_owasp_edition_fixed_without_the_model(client, monkeypatch):
     assert "Instead of A02:2021, use **A04:2025: Cryptographic Failures**" in resp.text
 
 
+def test_right_id_with_wrong_title_can_be_kept(client, monkeypatch):
+    # C2 (26 Dec): "T1189 (Exploit Public-Facing Application)" - the ID is right, only
+    # the title is wrong. The cited ID must be an option, so it isn't "corrected" to T1190.
+    async def fake_stream(messages, temperature=0.2):
+        yield "The victim browsed to a compromised site: MITRE ATT&CK T1189 (Exploit Public-Facing Application)."
+        yield {"finish_reason": "stop"}
+
+    prompts = []
+
+    async def fake_chat(messages, temperature=0.2, json_mode=False, max_tokens=None):
+        prompts.append(messages[0]["content"])
+        return "1: T1189"
+
+    monkeypatch.setattr("core.routers.chat.chat_stream", fake_stream)
+    monkeypatch.setattr("core.routers.chat.chat", fake_chat)
+    resp = _ask(client)
+
+    assert "- T1189: Drive-by Compromise" in prompts[0]      # offered as an option
+    assert "Keep T1189, but its title is **Drive-by Compromise**" in resp.text
+
+
 def test_parse_choices_only_accepts_offered_ids():
     problems = [{"candidates": ["A05:2025", "A01:2025"]}, {"candidates": ["CWE-20"]}]
     reply = "1: a05:2025\n2: NONE\n3: A01:2025"

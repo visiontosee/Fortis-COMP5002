@@ -31,12 +31,31 @@ _PPTX_HINTS = ("pptx", "powerpoint", "slide", "deck", "presentation")
 _FILE_BASE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
+# Words that make "report" a source, not something to create: "evidence FROM the report",
+# "IOCs IN this report", "according to the report" (found with my original dataset, C1).
+_SOURCE_WORDS = {"from", "in", "of", "within", "inside", "on", "about", "per", "according"}
+_ACTION_WINDOW = 7  # the action word must come at most this many words before the deliverable
+
+
+def _asks_for_deliverable(t: str) -> bool:
+    """True if an action word is followed (within a few words) by a deliverable that
+    isn't being used as a source. "generate a report" / "create me a full assessment
+    report" -> True; "give the IDs and the evidence from the report" -> False."""
+    for m in _REPORT_DELIVERABLE_RE.finditer(t):
+        before = re.findall(r"[a-z'-]+", t[:m.start()])
+        if _SOURCE_WORDS & set(before[-3:]):
+            continue
+        if any(_REPORT_ACTION_RE.fullmatch(w) for w in before[-_ACTION_WINDOW:]):
+            return True
+    return False
+
+
 def detect_report_request(text: str, default_format: str = "docx") -> Optional[str]:
     """Returns 'docx' | 'pptx' | 'pdf' when the message asks for an exportable
     report, else None. Shared by all entry points; the UI mirrors this logic
     client-side only to decide when to show the progress bar."""
     t = (text or "").lower()
-    if not (_REPORT_ACTION_RE.search(t) and _REPORT_DELIVERABLE_RE.search(t)):
+    if not _asks_for_deliverable(t):
         return None
     if any(k in t for k in _PPTX_HINTS):
         return "pptx"
