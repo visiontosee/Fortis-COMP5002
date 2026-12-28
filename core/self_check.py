@@ -131,7 +131,9 @@ async def repair_references(
     answer: str, results: List[Dict], chat_fn: Callable[..., Awaitable[str]]
 ) -> str:
     """'Suggested corrections' section for flagged references ("" if none can be fixed)."""
-    flagged = [r for r in results if r["status"] in _NEEDS_REPAIR and r["framework"] != "CIS_INVALID"]
+    flagged = [r for r in results if r["status"] in _NEEDS_REPAIR and r["framework"] not in ("CIS_INVALID", "CVE")]
+    # (CVEs aren't repaired: Fortis's CVE list only has known-exploited CVEs, so it can't
+    # offer the right one, and guessing a CVE would be worse than flagging it)
     # fixed replacements (old OWASP editions) need no model
     fixed = [r for r in flagged if r.get("replacement")]
     flagged = [r for r in flagged if not r.get("replacement")]

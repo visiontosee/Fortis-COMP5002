@@ -179,7 +179,11 @@ async def chat_stream_endpoint(req: ChatRequest):
         warning = answer_health.warning(finish_reason, stopped_for_loop)
         if warning:
             notes.append(warning)
-        results = reference_checker.check_answer(answer) if settings.reference_check else []
+        # what the model was given (system prompt with the document excerpts + the user's
+        # messages, not earlier answers), so CVEs can be marked as from the documents or not
+        given = "\n".join(m.get("content", "") for m in messages
+                          if m.get("role") != "assistant" and isinstance(m.get("content"), str))
+        results = reference_checker.check_answer(answer, context=given) if settings.reference_check else []
         section = reference_checker.format_section(results)
         if section:
             notes.append(section)

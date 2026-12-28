@@ -61,6 +61,7 @@ _FILES = {
 }
 
 DISPLAY_NAMES = {
+    "CVE": "CVE",
     "MITRE_ATTACK": "MITRE ATT&CK", "CWE_TOP25": "CWE", "OWASP_TOP10": "OWASP Top 10",
     "CIS_CONTROLS": "CIS Controls", "NIST_800-53": "NIST SP 800-53", "NIST_CSF": "NIST CSF",
     "ISO_27001": "ISO 27001", "HIPAA": "HIPAA", "PCI_DSS": "PCI DSS", "SOC_2": "SOC 2",
@@ -113,6 +114,36 @@ def load_index() -> Dict[str, Dict[str, Dict]]:
     return _INDEX
 
 
+# ---- CVEs: offline copy of CISA's Known Exploited Vulnerabilities list (28 Dec) -------------
+# Why: in my dataset tests, 4 of 12 answers named a CVE although the report names none, and
+# CVE-2017-11882 was given for a Flash exploit although it's a Microsoft Office flaw.
+# Fortis stays offline, so it checks a local copy (core/cve/cisa_kev.json, made with
+# scripts/update_kev.py). KEV only lists *known exploited* CVEs, so "not in the list"
+# doesn't mean an ID is made up.
+_KEV_FILE = os.path.join(os.path.dirname(__file__), "cve", "cisa_kev.json")
+_kev_cache: Optional[Dict] = None
+
+
+def load_kev() -> Dict:
+    """{"version": ..., "entries": {cve_id: entry}}; empty if the file is missing."""
+    global _kev_cache
+    if _kev_cache is None:
+        try:
+            with open(_KEV_FILE, encoding="utf-8") as f:
+                data = json.load(f)
+            _kev_cache = {"version": data.get("catalogVersion", ""),
+                          "entries": {v["cveID"].upper(): v for v in data.get("vulnerabilities", [])}}
+        except (OSError, ValueError):
+            _kev_cache = {"version": "", "entries": {}}
+    return _kev_cache
+
+
+def _kev_title(entry: Dict) -> str:
+    name = entry.get("vulnerabilityName") or ""
+    product = f"{entry.get('vendorProject', '')} {entry.get('product', '')}".strip()
+    return name if name.lower().startswith(product.lower()) else f"{product}: {name}"
+
+
 def _official_url(framework: str, ref_id: str, data_url: str = "") -> str:
     """Link for checking a reference: the exact page where the format is known."""
     if framework == "MITRE_ATTACK":
@@ -149,6 +180,7 @@ _PATTERNS: List[Tuple[str, "re.Pattern", object]] = [
     ("GDPR", re.compile(r"\bArt(?:icle|\.)\s*(\d{1,2})\b"), lambda m: f"Art.{m.group(1)}"),
 ]
 
+_CVE = re.compile(r"\bCVE-(\d{4})-(\d{4,7})\b", re.I)
 _BARE_OWASP = re.compile(r"\bA(0[1-9]|10)\b(?!:)")
 
 
@@ -211,7 +243,7 @@ OWASP_2021 = {
 
 # How descriptions start; titles don't start like this
 _DESCRIPTION_START = re.compile(
-    r"^(this|the|these|those|that|it|its|while|although|if|when|any|all|an?|"
+    r"^(this|the|these|those|that|it|its|while|although|if|when|any|all|an?|is|are|was|were|"
     r"requires?|required|mandates?|ensures?|implied|directly|explicitly|"
     r"adversaries|attackers|failure to)\b", re.I)
 # "A.8.8: Technical vulnerabilities include exposed credentials" (26 Dec run)
@@ -268,6 +300,8 @@ def find_references(answer: str) -> List[Dict]:
         edition = _owasp_edition(answer)
         for m in _BARE_OWASP.finditer(answer):
             add("OWASP_TOP10", f"A{m.group(1)}:{edition}", m)
+    for m in _CVE.finditer(answer or ""):
+        add("CVE", f"CVE-{m.group(1)}-{m.group(2)}", m)
     return found
 
 
@@ -320,6 +354,9 @@ def _check_one(ref: Dict) -> Dict:
     framework, ref_id = ref["framework"], ref["id"]
     claim_tokens = _tokens(ref["claim"])
     result = dict(ref, status="verified", official_title="", url="", note="", replacement=None)
+
+    if framework == "CVE":
+        return _check_cve(ref, claim_tokens, result)
 
     if framework == "CIS_INVALID":
         result.update(framework="CIS_CONTROLS", status="invalid",
@@ -374,14 +411,39 @@ def _check_one(ref: Dict) -> Dict:
     return result
 
 
+def _check_cve(ref: Dict, claim_tokens: List[str], result: Dict) -> Dict:
+    url = f"https://nvd.nist.gov/vuln/detail/{ref['id']}"
+    entry = load_kev()["entries"].get(ref["id"].upper())
+    if entry is None:
+        result.update(status="not_in_data", url=url,
+                      note="not in CISA's Known Exploited Vulnerabilities list (Fortis's CVE data), "
+                           "so it can't be checked here")
+        return result
+    title = _kev_title(entry)
+    extra = f"added to KEV {entry.get('dateAdded', '')}"
+    if (entry.get("knownRansomwareCampaignUse") or "").lower() == "known":
+        extra += ", known ransomware use"
+    result.update(official_title=f"{title} ({extra})", url=url)
+    # a description in the answer that doesn't match the product, e.g. "Flash" for an Office CVE
+    if claim_tokens and _overlap(claim_tokens, f"{entry.get('vendorProject', '')} {entry.get('product', '')} "
+                                                f"{entry.get('vulnerabilityName', '')}") < 0.5:
+        result.update(status="wrong_title", note=f'the answer calls it "{ref["claim"]}"')
+    return result
+
+
 _SEVERITY = {"invalid": 0, "wrong_title": 1, "wrong_edition": 2, "not_in_data": 3, "verified": 4}
 
 
-def check_answer(answer: str) -> List[Dict]:
-    """One result per distinct reference, keeping the worst status if it appears twice."""
+def check_answer(answer: str, context: Optional[str] = None) -> List[Dict]:
+    """One result per distinct reference, keeping the worst status if it appears twice.
+    context: the question and document excerpts the model was given. If passed, each CVE
+    is marked with whether it came from them ("grounded") or from the model's own knowledge."""
     results: Dict[Tuple[str, str], Dict] = {}
+    context_upper = (context or "").upper()
     for ref in find_references(answer):
         checked = _check_one(ref)
+        if checked["framework"] == "CVE" and context is not None:
+            checked["grounded"] = checked["id"].upper() in context_upper
         key = (checked["framework"], checked["id"])
         if key not in results or _SEVERITY[checked["status"]] < _SEVERITY[results[key]["status"]]:
             results[key] = checked
@@ -395,6 +457,7 @@ def summary(results: List[Dict]) -> Dict[str, float]:
     counts["total"] = len(results)
     counts["checkable"] = checkable
     counts["accuracy"] = round(counts["verified"] / checkable, 3) if checkable else None
+    counts["cve_not_grounded"] = sum(1 for r in results if r.get("grounded") is False)
     return counts
 
 
@@ -411,6 +474,7 @@ def format_section(results: List[Dict]) -> str:
         "\n\n---\n**Reference check** (checked against Fortis's built-in framework data): "
         f"{s['verified']} verified, {s['wrong_title'] + s['wrong_edition'] + s['invalid']} to fix, "
         f"{s['not_in_data']} not in Fortis's data"
+        + (f", {s['cve_not_grounded']} CVE(s) not in your documents" if s["cve_not_grounded"] else "")
     ]
     for r in results[:MAX_LISTED]:
         framework_name = DISPLAY_NAMES.get(r["framework"], r["framework"])
@@ -422,6 +486,8 @@ def format_section(results: List[Dict]) -> str:
             detail = f"{r['note']}, but {r['id']} is **{r['official_title']}**"
         else:
             detail = r["note"]
+        if r.get("grounded") is False:
+            detail += ". ⚠️ Not in your documents: it comes from the model's own knowledge, so check it"
         lines.append(f"- {_ICONS[r['status']]} {name}: {detail}{link}")
     if len(results) > MAX_LISTED:
         lines.append(f"- … and {len(results) - MAX_LISTED} more")
