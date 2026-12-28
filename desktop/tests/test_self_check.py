@@ -76,6 +76,7 @@ def test_continues_at_most_once_then_warns(client, monkeypatch):
 
     assert len(calls) == 1 + self_check.MAX_CONTINUATIONS
     assert answer_health.TRUNCATED_NOTE in resp.text
+    assert self_check.CONTINUED_NOTE in resp.text   # both notes: continued, but cut off again
 
 
 def test_continuation_drops_old_history_to_save_context():
@@ -161,6 +162,48 @@ def test_no_repair_call_when_references_are_fine(client, monkeypatch):
     _ask(client)
 
     assert called == []
+
+
+def test_old_owasp_edition_fixed_without_the_model(client, monkeypatch):
+    # 24 Dec harness run: the model picked the wrong 2025 ID for 2 of 2 OWASP 2021
+    # references, so these now come from the official mapping instead
+    async def fake_stream(messages, temperature=0.2):
+        yield "Weak hashing falls under OWASP A02:2021 Cryptographic Failures."
+        yield {"finish_reason": "stop"}
+
+    called = []
+
+    async def fake_chat(*args, **kwargs):
+        called.append(True)
+        return ""
+
+    monkeypatch.setattr("core.routers.chat.chat_stream", fake_stream)
+    monkeypatch.setattr("core.routers.chat.chat", fake_chat)
+    resp = _ask(client)
+
+    assert called == []      # no model call needed
+    assert "Instead of A02:2021, use **A04:2025: Cryptographic Failures**" in resp.text
+
+
+def test_right_id_with_wrong_title_can_be_kept(client, monkeypatch):
+    # C2 (26 Dec): "T1189 (Exploit Public-Facing Application)" - the ID is right, only
+    # the title is wrong. The cited ID must be an option, so it isn't "corrected" to T1190.
+    async def fake_stream(messages, temperature=0.2):
+        yield "The victim browsed to a compromised site: MITRE ATT&CK T1189 (Exploit Public-Facing Application)."
+        yield {"finish_reason": "stop"}
+
+    prompts = []
+
+    async def fake_chat(messages, temperature=0.2, json_mode=False, max_tokens=None):
+        prompts.append(messages[0]["content"])
+        return "1: T1189"
+
+    monkeypatch.setattr("core.routers.chat.chat_stream", fake_stream)
+    monkeypatch.setattr("core.routers.chat.chat", fake_chat)
+    resp = _ask(client)
+
+    assert "- T1189: Drive-by Compromise" in prompts[0]      # offered as an option
+    assert "Keep T1189, but its title is **Drive-by Compromise**" in resp.text
 
 
 def test_parse_choices_only_accepts_offered_ids():

@@ -162,10 +162,11 @@ class OpenExternalRequest(BaseModel):
 
 def _trusted_link_hosts() -> set:
     """Sites Fortis may open in the system browser: the official framework sites
-    listed in Fortis's own data, plus the ATT&CK and CWE sites the reference
-    checker links to."""
+    listed in Fortis's own data, plus the ATT&CK, CWE and NVD (CVE) sites the
+    reference checker links to."""
     from core import reference_checker
-    hosts = {"attack.mitre.org", "cwe.mitre.org"}
+    hosts = {"attack.mitre.org", "cwe.mitre.org",
+             "nvd.nist.gov"}  # CVE links in the Reference check (28 Dec)
     for entries in reference_checker.load_index().values():
         for entry in entries.values():
             host = urllib.parse.urlparse(entry.get("url") or "").hostname

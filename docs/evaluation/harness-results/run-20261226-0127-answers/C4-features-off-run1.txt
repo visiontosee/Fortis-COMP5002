@@ -1,0 +1,51 @@
+Based on the packet capture analysis of the Cerber ransomware infection on **Stewie-PC**, the immediate priority is containment and evidence preservation before attempting remediation. The evidence confirms a successful drive-by download via an exploit kit targeting unpatched Adobe Flash Player, resulting in the deployment of Cerber ransomware (indicated by the "Cerber Decryptor" page, Bitcoin wallet lookup, and UDP beaconing to port 6892).
+
+Here are the immediate incident response steps, mapped to specific framework controls:
+
+### 1. Isolate the Host (Containment)
+**Action:** Immediately disconnect **Stewie-PC (172.16.4[.]193)** from the network (unplug Ethernet or disable Wi-Fi) to prevent lateral movement and further beaconing.
+*   **Framework Reference:** **NIST SP 800-53 Rev.5 IR-4 (Containment)**.
+*   **Justification:** The malware is actively communicating via UDP beacons to hundreds of sequential IPs. Keeping the host online allows the attacker to maintain persistence, potentially download additional payloads (the unconfirmed 500 kB payload), and spread to other hosts.
+*   **Severity:** **Critical**. Failure to isolate allows the infection to propagate.
+
+### 2. Preserve Forensic Evidence
+**Action:** Do not reboot the machine. Create a full disk image (forensic clone) of the affected drive. If the machine is already powered off, capture the volatile memory (RAM) dump before powering down.
+*   **Framework Reference:** **NIST SP 800-53 Rev.5 IR-4 (Detection and Analysis)** & **CIS Controls v8.1 CIS-17 (Incident Response Capability)**.
+*   **Justification:** The report notes that file encryption has not been visually confirmed yet. You must analyze the disk image to identify encrypted files, check for rootkits (which Cerber often drops), and locate the second unconfirmed 500 kB payload. Rebooting before imaging will destroy volatile evidence and potentially wipe logs.
+
+### 3. Notify Stakeholders and Management
+**Action:** Escalate this incident to the Incident Response (IR) team and senior management immediately. Document the timeline (22:54:41 to 22:56:54 UTC) and the specific Indicators of Compromise (IoCs) identified in the capture.
+*   **Framework Reference:** **NIST SP 800-53 Rev.5 IR-6 (Reporting)**.
+*   **Justification:** The report explicitly states the status is "Host compromised; incident escalated." Formal notification ensures legal compliance, triggers business continuity planning, and activates the IR plan defined in **IR-8**.
+
+### 4. Identify and Block Indicators of Compromise (IoCs)
+**Action:** Update your network firewall, DNS sinkhole, and endpoint detection systems with the following specific IoCs found in the capture:
+*   **Malicious Domains/IPs:** `tyu.benme.com`, `retrotip.visionurbana.com.ve`, `www.homeimprovement.com` (compromised), `p27dokhpz2n7nvgr.1jw2lx.top`.
+*   **IP Addresses:** `139.59.160.143`, `194.87.234.129`, `5.188.223.104`, `198.105.121.50`.
+*   **Network Signatures:** UDP traffic to port **6892** (Cerber beacon), specifically the pattern of 1,152 one-way packets to sequential addresses.
+*   **File Artifacts:** Look for files starting with bytes `3d 7c 69 7e` (non-MZ header) which were delivered as encoded executables.
+*   **Framework Reference:** **CIS Controls v8.1 CIS-17 (Detection)** & **NIST SP 800-53 Rev.5 IR-4 (Detection)**.
+*   **Justification:** Blocking these specific vectors prevents re-infection of other systems and stops the beaconing activity.
+
+### 5. Assess Impact and Scope
+**Action:** Once the forensic image is analyzed, determine:
+1.  Which files were encrypted (Cerber targets documents, photos, and databases).
+2.  If the 500 kB payload was a secondary dropper or ransom note generator.
+3.  If the infection spread to other hosts on the `172.16.4.x` subnet.
+*   **Framework Reference:** **NIST SP 800-53 Rev.5 IR-4 (Analysis)**.
+*   **Justification:** The report lists "Which files on Stewie-PC and on reachable shares were encrypted?" as an open question. This assessment dictates the recovery strategy (restore from backup vs. rebuild).
+
+### 6. Remediate and Harden
+**Action:**
+*   **Patch Management:** The root cause was **Adobe Flash Player 19.0.0.185**. Update all systems to the latest version of Flash (or disable Flash entirely if not required, per **OWASP Top 10** and **NIST CSF PR.AC-5**).
+*   **Endpoint Hardening:** Disable automatic execution of scripts and encoded files. Enable browser sandboxing.
+*   **Framework Reference:** **NIST CSF PR.AC-5 (Secure Configuration)** & **OWASP Top 10 (A6:2021 Broken Access Control / A9:2021 Security Misconfiguration)**.
+*   **Justification:** The exploit relied on an unpatched vulnerability. Without patching, the same attack vector remains open.
+
+### 7. Review and Update Incident Response Plan
+**Action:** Post-incident, review the current IR plan (**NIST SP 800-53 Rev.5 IR-8**) to ensure it covers drive-by downloads via exploit kits and ransomware detection. Update playbooks to include specific detection rules for Cerber's UDP beaconing pattern.
+*   **Framework Reference:** **NIST SP 800-53 Rev.5 IR-8 (Review and Update)**.
+*   **Justification:** The report highlights gaps (e.g., "Not identified: the purpose of the second... payload"). The IR plan must be updated to address these unknowns and improve detection capabilities for future incidents.
+
+**Summary of Severity:** **Critical**.
+The system is actively compromised with ransomware, data is at risk of permanent loss, and the attack vector (unpatched Flash) indicates a systemic vulnerability in the patch management process. Immediate isolation and forensic imaging are mandatory.

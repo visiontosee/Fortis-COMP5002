@@ -11,9 +11,13 @@ What this does after an answer, without the user asking:
 2. Reference repair: for each reference the checker flagged, take the sentence
    it was used in, find candidate entries from Fortis's own data that match
    that sentence, and ask the model to pick the right one (or NONE).
-   The pick is then checked: it must be one of the offered candidates, so the
-   model can't invent a new ID. Only checked picks are shown, as
+   The cited ID itself is one of the options, because sometimes only its title
+   is wrong. The pick is then checked: it must be one of the offered candidates,
+   so the model can't invent a new ID. Only checked picks are shown, as
    "Suggested corrections".
+   Old OWASP editions are the exception: the reference checker already knows
+   the 2025 replacement from the official mapping, so the model isn't asked
+   (in the 24 Dec harness run it picked the wrong one in 2 of 2 cases).
 
 Can be switched off with SELF_CHECK=0 (core/config.py).
 """
@@ -93,7 +97,8 @@ def build_repair_prompt(problems: List[Dict]) -> List[Dict[str, str]]:
     lines = [
         "You are checking framework references in a security answer. For each numbered "
         "problem, choose the ONE option whose title best matches what the sentence is about, "
-        "or NONE if no option fits. Reply with one line per problem, in the form "
+        "or NONE if no option fits. An option with the same ID as the wrong reference means "
+        "the ID was right and only its title was wrong. Reply with one line per problem, in the form "
         "`<number>: <option ID or NONE>`, and nothing else.",
         "",
     ]
@@ -126,28 +131,50 @@ async def repair_references(
     answer: str, results: List[Dict], chat_fn: Callable[..., Awaitable[str]]
 ) -> str:
     """'Suggested corrections' section for flagged references ("" if none can be fixed)."""
-    flagged = [r for r in results if r["status"] in _NEEDS_REPAIR and r["framework"] != "CIS_INVALID"]
+    flagged = [r for r in results if r["status"] in _NEEDS_REPAIR and r["framework"] not in ("CIS_INVALID", "CVE")]
+    # (CVEs aren't repaired: Fortis's CVE list only has known-exploited CVEs, so it can't
+    # offer the right one, and guessing a CVE would be worse than flagging it)
+    # fixed replacements (old OWASP editions) need no model
+    fixed = [r for r in flagged if r.get("replacement")]
+    flagged = [r for r in flagged if not r.get("replacement")]
     problems = []
     for ref in flagged[:MAX_REPAIRS]:
         sentence = _sentence_around(answer, ref.get("pos", 0))
-        candidates = [c for c in _candidates(ref, sentence) if c != ref["id"]]
+        candidates = _candidates(ref, sentence)
+        # The cited ID itself stays an option when it's in Fortis's data: sometimes the
+        # ID is right and only the title is wrong ("T1189 (Exploit Public-Facing
+        # Application)"). Without this, the model was forced to replace a correct ID
+        # (C2, 26 Dec: T1189 -> T1190 twice).
+        index = reference_checker.load_index()[ref["framework"]]
+        if ref["id"] in index and ref["id"] not in candidates:
+            candidates.append(ref["id"])
         if candidates:
-            index = reference_checker.load_index()[ref["framework"]]
             problems.append({"ref": ref, "sentence": sentence, "candidates": candidates, "index": index})
-    if not problems:
-        return ""
-
-    reply = await chat_fn(build_repair_prompt(problems), temperature=0.0, max_tokens=200)
-    choices = parse_choices(reply, problems)
-    if not choices:
+    choices = {}
+    if problems:
+        reply = await chat_fn(build_repair_prompt(problems), temperature=0.0, max_tokens=200)
+        choices = parse_choices(reply, problems)
+    if not choices and not fixed:
         return ""
 
     lines = ["\n\n**Suggested corrections (self-check):** Fortis re-checked the flagged "
              "references against its framework data and suggests:"]
+    owasp = reference_checker.load_index()["OWASP_TOP10"]
+    seen = set()
+    for ref in fixed:
+        if (ref["id"], ref["replacement"]) in seen:
+            continue
+        seen.add((ref["id"], ref["replacement"]))
+        new = ref["replacement"]
+        lines.append(f"- Instead of {ref['id']}, use **{new}: {owasp[new]['title']}** ✅ "
+                     "(from the OWASP 2025 list, no model needed) · [source](https://owasp.org/Top10/2025/)")
     for n, chosen in sorted(choices.items()):
         p = problems[n - 1]
         entry = p["index"][chosen]
         url = reference_checker._official_url(p["ref"]["framework"], chosen, entry["url"])
         link = f" · [source]({url})" if url else ""
-        lines.append(f"- Instead of {p['ref']['id']}, use **{chosen}: {entry['title']}** ✅{link}")
+        if chosen == p["ref"]["id"]:
+            lines.append(f"- Keep {chosen}, but its title is **{entry['title']}** ✅{link}")
+        else:
+            lines.append(f"- Instead of {p['ref']['id']}, use **{chosen}: {entry['title']}** ✅{link}")
     return "\n".join(lines)

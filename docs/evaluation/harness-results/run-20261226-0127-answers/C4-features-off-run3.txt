@@ -1,0 +1,53 @@
+Based on the packet capture analysis and incident report provided, the Cerber ransomware infection on **Stewie-PC** (172.16.4[.]193) is confirmed. The attack vector was a drive-by download via a compromised website (www[.]homeimprovement[.]com) utilizing an exploit kit (tyu[.]benme[.]com) targeting outdated Adobe Flash Player. The malware has established C2 communication via UDP port 6892 and attempted to contact payment gateways.
+
+Per **NIST SP 800-53 Rev. 5 IR-4** (Implement an incident handling capability) and **CIS Control 17**, the following immediate incident response steps are required, prioritized by severity and operational necessity.
+
+### 1. Containment (Immediate Action)
+**Objective:** Stop lateral movement and prevent further data exfiltration or encryption of additional hosts.
+
+*   **Isolate the Host:** Immediately disconnect **Stewie-PC** (172.16.4[.]193) from the network.
+    *   *Rationale:* The malware is actively beaconing to C2 servers (UDP port 6892). Keeping the host connected allows the attacker to receive new instructions, potentially escalate privileges, or encrypt additional files on shared drives.
+    *   *Framework Reference:* **NIST_800-53 IR-4** (Containment) and **CIS_CONTROLS CIS-17**.
+*   **Block Indicators of Compromise (IoCs):** Update firewalls and IDS/IPS signatures to block the identified malicious infrastructure.
+    *   **Block Domains/IPs:** `tyu[.]benme[.]com`, `www[.]homeimprovement[.]com`, `retrotip[.]visionurbana[.]com[.]ve`, `spotsbill[.]com`, `p27dokhpz2n7nvgr[.]1jw2lx[.]top`.
+    *   **Block IP Ranges:** `90.2.1[.]0/27`, `90.3.1[.]0/27`, `91.239.24[.]0/23` (C2 beacon destinations).
+    *   **Block Ports:** Ingress/egress traffic on **UDP port 6892**.
+    *   *Framework Reference:* **NIST_800-53 IR-4** (Containment).
+
+### 2. Eradication & Recovery (Short-Term)
+**Objective:** Remove the threat agent and restore systems to a known good state.
+
+*   **Forensic Preservation:** Before wiping the disk, create a forensic image of the affected drive.
+    *   *Critical Gap:* The report notes "Not observed: file encryption itself." You must confirm which files were encrypted and which shares were accessible.
+    *   *Action:* Capture memory dump and disk image to analyze the `500 kB` payload (unconfirmed purpose) and verify the presence of the Cerber ransomware binary and any encrypted files.
+    *   *Framework Reference:* **NIST_800-53 IR-4** (Analysis).
+*   **System Wipe and Rebuild:** Do not attempt to clean the infected Windows 7 machine. Cerber is designed to be difficult to remove and may have rootkits.
+    *   *Action:* Wipe the disk, reinstall the OS, and apply all patches (specifically updating **Adobe Flash Player** to a version that does not trigger the RIG exploit kit).
+    *   *Framework Reference:* **NIST_800-53 IR-4** (Eradication).
+*   **Credential Reset:** Since the malware uses a fake "MSIE 7.0" User-Agent to bypass detection, assume all credentials on this machine and any shared sessions are compromised.
+    *   *Action:* Force password reset for the user account associated with Stewie-PC and any domain accounts that may have been accessed.
+    *   *Framework Reference:* **NIST_800-53 IR-4** (Eradication).
+
+### 3. Analysis & Reporting (Ongoing)
+**Objective:** Document the incident for compliance and future prevention.
+
+*   **Incident Reporting:** File a formal incident report immediately.
+    *   *Details:* Document the timeline (22:54:41 to 22:56:54 UTC), the specific IoCs, the vulnerability exploited (Flash Player 19.0.0.185), and the impact (potential ransom demand).
+    *   *Framework Reference:* **NIST_800-53 IR-6** (Personnel reporting) and **NIST_800-53 IR-8** (Incident Response Plan execution).
+*   **Root Cause Analysis:** Investigate why the host was running an unpatched version of Flash Player and why the network allowed traffic to the C2 domains.
+    *   *Framework Reference:* **NIST_800-53 IR-8** (Review and update procedures).
+
+### 4. Remediation & Prevention (Long-Term)
+**Objective:** Prevent recurrence.
+
+*   **Patch Management:** Enforce an immediate patching cycle for all endpoints, specifically targeting Adobe Flash Player and other legacy plugins.
+    *   *Framework Reference:* **CIS Controls 13** (Software Patching) and **NIST_800-53 SC-7** (Information System Component Protection).
+*   **Network Segmentation:** Ensure the compromised host (Stewie-PC) is in a restricted VLAN or DMZ to limit lateral movement if it is re-infected.
+*   **Endpoint Detection:** Deploy EDR (Endpoint Detection and Response) solutions capable of detecting the specific UDP beacon pattern (port 6892) and the hidden iframe injection technique used by the exploit kit.
+    *   *Framework Reference:* **NIST_800-53 CM-7** (System Monitoring) and **CIS Controls 16** (Endpoint Detection and Response).
+
+### Severity Rating
+*   **Critical:** Immediate isolation and eradication required. The presence of a ransomware payload with active C2 communication poses an immediate threat to data confidentiality and availability.
+*   **High:** The infection vector (drive-by download) indicates a failure in the perimeter or endpoint patching controls, requiring urgent remediation to prevent spread to other systems.
+
+**Next Step:** Execute the **Containment** phase immediately to sever the C2 connection, then proceed to **Forensic Preservation** to determine the extent of file encryption before initiating the **Eradication** phase.

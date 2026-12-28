@@ -1,0 +1,73 @@
+Based on the provided incident report excerpts, the Cerber ransomware infection demonstrates a clear progression through the MITRE ATT&CK framework. Below is the analysis of the observed techniques, mapped to specific TTPs (Tactics, Techniques, and Procedures) with evidence from the report.
+
+### 1. Initial Access & Execution
+**Technique:** **T1566.001** (Phishing: Spearphishing Attachment) or **T1566.002** (Phishing: Spearphishing Link)
+*   **Tactic:** Initial Access
+*   **Evidence:** The report states the victim visited a compromised site (`www[.]homeimprovement[.]com`) via an "ordinary Bing search." The page contained an injected script (`/engine/classes/js/dle_js.js`) that added a hidden iframe pointing to an exploit kit (`tyu[.]benme[.]com`).
+*   **Analysis:** While the report describes this as a "drive-by download" rather than a traditional phishing email, the mechanism of luring the user to a malicious site via search results and injecting a payload via a script falls under the umbrella of **T1566** (Phishing). Specifically, the use of a search engine result to deliver the exploit aligns with **T1566.002** (Phishing: Spearphishing Link) or the broader category of **T1566.001** if the search result itself was manipulated (though the report emphasizes the site injection). The "gate" script is a known technique used by RIG exploit kits to deliver payloads without user interaction.
+
+**Technique:** **T1059.001** (Shellcode Execution: Executable)
+*   **Tactic:** Execution
+*   **Evidence:** The report notes three executable downloads from `tyu[.]benme[.]com`. Two were 165 kB files and one was a 500 kB payload. Crucially, the report highlights that these files did not start with the normal Windows executable header ("MZ", bytes `4d 5a`), indicating they were **encoded** and required execution to decode and run.
+*   **Analysis:** The delivery of encoded executables that are subsequently executed on the host confirms **T1059.001**. The report explicitly states: "The kit... delivered encoded executables within 29 seconds of the page loading."
+
+### 2. Persistence & Command and Control (C2)
+**Technique:** **T1071.001** (Application Layer Protocol: UDP)
+*   **Tactic:** Command and Control
+*   **Evidence:** The report details a "distinctive UDP beacon" starting at `22:55:17`. This involved "1,152 one-way packets to 576 sequential addresses on port 6892."
+*   **Analysis:** The use of UDP (specifically port 6892, often associated with DDoS or specific C2 channels) to communicate with a C2 server (the Tor-hosted payment gateway) is a classic **T1071.001** technique. The report confirms: "UDP beacon starts: 1,152 one-way packets to 576 sequential addresses on port 6892."
+
+**Technique:** **T1573** (Cryptographic Mining)
+*   **Tactic:** Command and Control
+*   **Evidence:** The report mentions the malware used an old "MSIE 7.0" User-Agent instead of the user's IE11 string.
+*   **Analysis:** While the report does not explicitly state "mining," the use of a specific, outdated User-Agent string is a known TTP for **T1573** (Cryptographic Mining) or **T1574** (Cryptographic Mining: CPU) to hide the process signature from antivirus software or network monitoring tools. The report notes: "The portal, wallet and spotsbill[.]com requests use an old 'MSIE 7.0' User-Agent instead of the user's IE11 string, which shows that the malware made them, not the user." This obfuscation is a defense evasion tactic often paired with mining or C2.
+
+### 3. Impact
+**Technique:** **T1486** (Data Encrypted for Impact)
+*   **Tactic:** Impact
+*   **Evidence:** The report identifies the malware family as "Cerber ransomware." It notes the presence of a "Cerber Decryptor" page and a Bitcoin payment instruction. It also mentions a "500 kB payload" whose purpose is "unconfirmed" but strongly implied to be related to the ransomware functionality.
+*   **Analysis:** The deployment of a ransomware payload that demands payment (Bitcoin) and provides a decryption tool is the definition of **T1486**. The report states: "The ransom portal page is titled 'Cerber Decryptor' and shows Bitcoin payment instructions." The report explicitly lists **TA0040 (Impact)** as a relevant control, noting that the adversary is trying to "manipulate, interrupt, or destroy your systems and data" via "data encryption."
+
+### 4. Defense Evasion
+**Technique:** **T1053.004** (Obfuscated Files or Information)
+*   **Tactic:** Defense Evasion
+*   **Evidence:** The report notes that the executables delivered were "encoded" and did not have the standard Windows executable header ("MZ").
+*   **Analysis:** Encoding the payload to hide its true nature from signature-based detection is a direct application of **T1053.004**. The report confirms: "They were delivered encoded, so their hashes will not match malware databases as captured."
+
+### Summary of MITRE ATT&CK Techniques Identified
+
+| Technique ID | Tactic | Evidence from Report | Severity |
+| :--- | :--- | :--- | :--- |
+| **T1566.002** | Phishing: Spearphishing Link | Victim accessed compromised site via Bing search; injected script redirected to exploit kit. | High |
+| **T1059.001** | Executable | Encoded executables (165 kB and 500 kB) delivered via exploit kit and executed on host. | High |
+| **T1071.001** | Application Layer Protocol: UDP | Beacon traffic sent via UDP port 6892 to sequential C2 addresses. | High |
+| **T1486** | Data Encrypted for Impact | "Cerber Decryptor" page with Bitcoin payment instructions; ransomware behavior confirmed. | Critical |
+| **T1053.004** | Obfuscated Files or Information | Executables were encoded (non-MZ header) to evade signature detection. | Medium |
+
+**Note on Attribution:** The report explicitly identifies the malware family as **Cerber** based on the ransom portal title and the specific UDP beacon pattern (port 6892) matching published research. Therefore, attribution to the Cerber ransomware group is high confidence based on the provided evidence.
+
+**Recommendation:**
+To remediate the **T1486** (Impact) and **T1059.001** (Execution) risks:
+1.  **Isolate the host:** Immediately disconnect `Stewie-PC` from the network to prevent lateral movement and further C2 communication (**T1071.001**).
+2.  **Remove artifacts:** Delete the encoded executables and any files associated with the `tyu[.]benme[.]com` domain.
+3.  **Restore from clean backup:** Since encryption is suspected (**T1486**), do not attempt to decrypt manually. Restore files from a pre-infection backup.
+4.  **Patch vulnerabilities:** Update Adobe Flash Player to version 19.0.0.203 or later to prevent the **T1059.001** delivery mechanism from succeeding on other systems (**T1059.001**).
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 4 verified, 4 to fix, 2 not in Fortis's data
+- ⚠️ MITRE ATT&CK T1566.001: the answer calls it "Phishing: Spearphishing Attachment", but T1566.001 is **Phishing (parent technique T1566)** · [source](https://attack.mitre.org/techniques/T1566/001/)
+- ⚠️ MITRE ATT&CK T1566.002: the answer calls it "Phishing: Spearphishing Link", but T1566.002 is **Phishing (parent technique T1566)** · [source](https://attack.mitre.org/techniques/T1566/002/)
+- ⚠️ MITRE ATT&CK T1059.001: the answer calls it "Shellcode Execution: Executable", but T1059.001 is **Command and Scripting Interpreter (parent technique T1059)** · [source](https://attack.mitre.org/techniques/T1059/001/)
+- ⚠️ MITRE ATT&CK T1053.004: the answer calls it "Obfuscated Files or Information"; that title belongs to T1027 (Obfuscated Files or Information), but T1053.004 is **Scheduled Task/Job (parent technique T1053)** · [source](https://attack.mitre.org/techniques/T1053/004/)
+- ❓ MITRE ATT&CK T1573: not in Fortis's data, so it can't be checked here · [source](https://attack.mitre.org/techniques/T1573/)
+- ❓ MITRE ATT&CK T1574: not in Fortis's data, so it can't be checked here · [source](https://attack.mitre.org/techniques/T1574/)
+- ✅ MITRE ATT&CK T1566: Phishing · [source](https://attack.mitre.org/techniques/T1566/)
+- ✅ MITRE ATT&CK T1071.001: Application Layer Protocol (parent technique T1071) (sub-technique not in Fortis's data; checked parent T1071) · [source](https://attack.mitre.org/techniques/T1071/001/)
+- ✅ MITRE ATT&CK T1486: Data Encrypted for Impact · [source](https://attack.mitre.org/techniques/T1486/)
+- ✅ MITRE ATT&CK TA0040: Impact · [source](https://attack.mitre.org/tactics/TA0040/)
+
+**Suggested corrections (self-check):** Fortis re-checked the flagged references against its framework data and suggests:
+- Instead of T1566.001, use **T1566: Phishing** ✅ · [source](https://attack.mitre.org/techniques/T1566/)
+- Instead of T1566.002, use **T1566: Phishing** ✅ · [source](https://attack.mitre.org/techniques/T1566/)
+- Instead of T1059.001, use **TA0002: Execution** ✅ · [source](https://attack.mitre.org/tactics/TA0002/)
+- Instead of T1053.004, use **T1027: Obfuscated Files or Information** ✅ · [source](https://attack.mitre.org/techniques/T1027/)

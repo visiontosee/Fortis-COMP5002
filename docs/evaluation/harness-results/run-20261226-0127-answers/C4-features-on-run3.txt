@@ -1,0 +1,70 @@
+Based on the packet capture analysis and incident report provided for **Stewie-PC**, the system has been actively compromised by the **Cerber ransomware** via a drive-by download exploit. The malware is currently active, performing C2 (Command & Control) beaconing, and has likely encrypted data.
+
+Here are the immediate incident response steps, mapped to specific NIST SP 800-53 Rev. 5 and CIS Controls.
+
+### 1. Immediate Containment (Stop the Lateral Movement)
+The malware is actively sending UDP beacons to hundreds of sequential IP addresses on port 6892. This indicates active C2 communication and potential lateral movement attempts.
+
+*   **Action:** Isolate **Stewie-PC (172.16.4[.]193)** from the network immediately. Disconnect the physical Ethernet cable or disable the switch port. Do not attempt to reboot the machine yet, as this may cause the malware to drop its C2 connection and encrypt remaining data or delete backups.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5, IR-4 (Incident Handling):** "Containment... to prevent further spread."
+    *   **CIS Control 17:** "Isolate the affected system from the network to prevent lateral movement."
+
+### 2. Evidence Preservation and Forensics
+Before performing any remediation (like wiping the disk), you must preserve the volatile state of the system. The report notes that file encryption has not been directly observed in the packet capture, but the ransom page implies it. You need to confirm the scope of encryption.
+
+*   **Action:**
+    1.  Create a forensic image of the hard drive and memory (RAM) of Stewie-PC.
+    2.  Analyze the image to identify encrypted files, check for the presence of the Cerber ransom note, and locate the second unconfirmed 500 kB payload mentioned in the report.
+    3.  Preserve the packet capture file (`cerber-incident-report.md` evidence) as the primary source of truth for the attack vector.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5, IR-4:** "Detection and analysis... to determine the scope of the incident."
+    *   **NIST SP 800-53 Rev. 5, IR-8:** "Document the incident response activities... including the scope of the incident."
+
+### 3. Eradication and Remediation
+Once the forensic image is secured, you must remove the threat. Since the root cause was an unpatched vulnerability (Adobe Flash Player 19.0.0.185), the remediation must address both the malware and the vulnerability.
+
+*   **Action:**
+    1.  **Eradicate:** Remove the Cerber ransomware from the forensic image. If the system is to be restored, identify the cleanest backup point prior to infection.
+    2.  **Patch:** Update Adobe Flash Player on the system (and all other endpoints) to a version that does not support the RIG exploit kit vulnerability used in this attack.
+    3.  **Hardening:** Disable Flash Player entirely on non-essential Windows 7 workstations if possible, or enforce strict browser hardening policies.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5, IR-4:** "Eradication... to remove the threat."
+    *   **CIS Control 17:** "Remove the threat... and remediate the underlying vulnerability."
+
+### 4. Recovery and Validation
+Do not restore the system from a backup until you have verified that the backup is clean and the malware does not persist.
+
+*   **Action:**
+    1.  Restore the system from a known-good backup image.
+    2.  Perform a full malware scan on the restored system.
+    3.  Verify that the system is not communicating with the C2 IPs (port 6892) or the exploit kit domains.
+    4.  Re-integrate the system into the network only after validation.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5, IR-4:** "Recovery... to restore normal operations."
+    *   **NIST SP 800-53 Rev. 5, IR-4:** "Validate the effectiveness of the recovery."
+
+### 5. Reporting and Post-Incident Review
+Document the findings and the response actions. The report explicitly lists "Open questions" regarding the second payload and encrypted files; these must be answered in the final report.
+
+*   **Action:**
+    1.  Compile the incident report detailing the attack vector (RIG exploit kit), the malware family (Cerber), and the remediation steps taken.
+    2.  Address the open questions: Confirm which files were encrypted and determine the function of the 500 kB payload.
+    3.  Update the Incident Response Plan based on lessons learned.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5, IR-6 (Incident Reporting):** "Report suspected security incidents... providing the incident reporting information."
+    *   **NIST SP 800-53 Rev. 5, IR-8 (Incident Response Plan):** "Review and update... at least annually" (and immediately after a significant incident).
+    *   **CIS Control 17:** "Review and update the incident response capability."
+
+### Summary of Severity and Risk
+*   **Severity:** **Critical** (Active Ransomware)
+*   **Justification:** The system is actively compromised with a ransomware that demands payment in Bitcoin. The attack vector (Flash exploit) indicates a failure in the patch management process, and the active beaconing suggests the threat actor is still connected to the victim.
+
+**Next Step:** Execute **Containment** (Network Isolation) immediately.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 2 verified, 2 to fix, 0 not in Fortis's data
+- ⚠️ CIS Controls CIS-17: the answer calls it ""Isolate the affected system from the network to prevent lateral movement", but CIS-17 is **Incident Response Management** · [source](https://www.cisecurity.org/controls)
+- ⚠️ NIST SP 800-53 IR-4: the answer calls it ""Detection and analysis", but IR-4 is **Incident Handling** · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ✅ NIST SP 800-53 IR-8: Incident Response Plan · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ✅ NIST SP 800-53 IR-6: Incident Reporting · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)

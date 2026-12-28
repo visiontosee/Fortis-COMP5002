@@ -1,0 +1,66 @@
+Based on the provided incident report excerpts, I have extracted and categorized every Indicator of Compromise (IoC) identified in the Cerber ransomware infection event.
+
+The analysis below maps these indicators to the **MITRE ATT&CK** framework, specifically focusing on the **T1476 (Exploit Public-Facing Application)** and **T1566 (Phishing)** tactics, as well as **T1071 (Application Layer Protocol)** for the beaconing behavior.
+
+### **Indicators of Compromise (IoC) by Type**
+
+#### **1. Network Indicators (Network Traffic & Beacons)**
+These indicators represent the communication channels used by the malware to establish persistence, exfiltrate data, or contact command-and-control (C2) servers.
+
+| Indicator | Type | Role / Function | MITRE ATT&CK Mapping |
+| :--- | :--- | :--- | :--- |
+| **UDP Port 6892** (to ranges 90.2.1.0/27, 90.3.1.0/27, 91.239.24.0/23) | Network Pattern | **C2 Beaconing**: The malware sends 1,152 one-way UDP packets to sequential addresses. This is a distinctive signature of the Cerber ransomware family used to check-in and potentially receive decryption keys or payment instructions. | **T1071.001** (Application Layer Protocol) <br> *Technique: Application Layer Protocol* <br> *Tactic: Command and Control* |
+| **API Calls to `api.blockcypher.com`** | Network Traffic | **Wallet Lookup**: Used to query the Bitcoin blockchain to find the current active payment gateway for the ransomware. | **T1078.004** (Application Layer Protocol) <br> *Technique: Application Layer Protocol* <br> *Tactic: Command and Control* |
+
+#### **2. Domain & IP Indicators (Infrastructure)**
+These are the external resources the attacker utilized to deliver the payload and host the ransomware infrastructure.
+
+| Indicator | Type | Role / Function | MITRE ATT&CK Mapping |
+| :--- | :--- | :--- | :--- |
+| **`www[.]homeimprovement[.]com`** (104.28.18.74) | Compromised Website | **Initial Access**: The entry point visited by the victim via Bing search. It contained the injected malicious script. | **T1486** (Exploit Public-Facing Application) <br> *Technique: Exploit Public-Facing Application* <br> *Tactic: Execution* |
+| **`retrotip[.]visionurbana[.]com[.]ve`** (139.59.160.143) | Gate Host | **Delivery Gate**: Hosted the injected script (`dle_js.js`) that created a hidden iframe to redirect the user to the exploit kit. | **T1486** (Exploit Public-Facing Application) |
+| **`tyu[.]benme[.]com`** (194.87.234.129) | Exploit Kit | **Payload Delivery**: The landing page for the RIG exploit kit. It delivered the Flash exploit and the encoded executable payloads. | **T1486** (Exploit Public-Facing Application) |
+| **`spotsbill[.]com`** (5.188.223.104) | Check-in Server | **Post-Infection Check-in**: Used by the malware to verify infection status or receive instructions. Purpose was unconfirmed in the report. | **T1071.001** (Application Layer Protocol) |
+| **`p27dokhpz2n7nvgr[.]1jw2lx[.]top`** (198.105.121.50) | Tor Gateway | **Payment Gateway**: A Tor-hosted site used to locate the current Bitcoin payment portal for the ransom. | **T1078.004** (Application Layer Protocol) |
+
+#### **3. File & Artifact Indicators (Host-Based)**
+These are the malicious files and artifacts observed on the compromised host (`Stewie-PC`).
+
+| Indicator | Type | Role / Function | MITRE ATT&CK Mapping |
+| :--- | :--- | :--- | :--- |
+| **`/engine/classes/js/dle_js.js`** | URL Path | **Gate Script**: The specific script injected into the compromised website to create the hidden iframe. | **T1486** (Exploit Public-Facing Application) |
+| **Two 165,376-byte Executables** (Frames 3422, 5876) | Encoded Payload | **Primary Malware**: Identical files delivered via the Flash exploit. They are encoded (non-MZ header) to evade detection. | **T1204.001** (Encrypted or Compressed File) <br> *Technique: Encrypted or Compressed File* <br> *Tactic: Execution* |
+| **One 500,096-byte Executable** (Frame 3969) | Secondary Payload | **Unknown Payload**: A distinct file delivered by the kit. Its specific function (e.g., additional ransomware module, dropper) is unconfirmed in the report. | **T1204.001** (Encrypted or Compressed File) |
+| **Bitcoin Wallet Address** (`17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt`) | Hard-coded Value | **Payment Key**: A hard-coded wallet address used by the malware to locate the payment gateway. | **T1565.001** (Hard-coded Malware) <br> *Technique: Hard-coded Malware* <br> *Tactic: Command and Control* |
+| **`EE7E-AD39-7D8C-080C-18BF`** | Victim ID | **Identifier**: A unique ID path on the payment portal used to track the specific victim's ransom payment status. | **T1565.001** (Hard-coded Malware) |
+
+#### **4. Behavioral Indicators (Traffic Analysis)**
+These are patterns in the traffic that indicate malicious activity, even if specific files were not fully analyzed.
+
+| Indicator | Type | Role / Function | MITRE ATT&CK Mapping |
+| :--- | :--- | :--- | :--- |
+| **`MSIE 7.0` User-Agent** | Fingerprinting | **Malware Signature**: The malware used an outdated Internet Explorer User-Agent string (`MSIE 7.0`) instead of the actual browser version (`IE11`) to hide its origin. | **T1078.004** (Application Layer Protocol) <br> *Technique: Application Layer Protocol* <br> *Tactic: Command and Control* |
+| **Hidden Iframe Injection** | Scripting Behavior | **Delivery Mechanism**: The injected script (`dle_js.js`) created a hidden iframe to load the exploit kit without user interaction. | **T1486** (Exploit Public-Facing Application) |
+
+---
+
+### **Framework Alignment & Risk Assessment**
+
+**NIST CSF 2.0 (Feb 2024) Alignment:**
+*   **DE.CM (Detect):** The presence of the UDP beacon on port 6892 and the specific User-Agent fingerprinting are clear anomalies that should trigger detection rules. The current incident demonstrates a failure in this control, as the infection went undetected until the ransom page appeared.
+*   **DE.AE (Analyze):** The report explicitly notes that the *purpose* of the 500 kB payload and the `spotsbill[.]com` check-in are unconfirmed. This highlights a gap in the **Analyze** function; the incident response team requires deeper host analysis (memory, disk, logs) to fully characterize the threat.
+
+**CIS Controls v8.1 Alignment:**
+*   **Control 12 (Secure Configuration):** The infection was driven by an outdated **Adobe Flash Player** (19.0.0.185). This aligns with the need to maintain secure configurations of software and systems to prevent exploitation.
+*   **Control 13 (Vulnerability Management):** The use of encoded payloads that do not match standard Windows executable headers suggests a failure in vulnerability management to detect non-standard or obfuscated threats.
+
+**Severity Rating:**
+*   **Critical**: The system is confirmed compromised with active ransomware (Cerber) and a confirmed C2 channel (UDP beacon). Immediate isolation and forensic imaging are required.
+*   **High**: The attack vector involved a public-facing website and an exploit kit, indicating a high risk of lateral movement if other systems on the same network visited the same compromised site.
+
+### **Recommendations**
+1.  **Isolate Host**: Immediately disconnect `Stewie-PC` (172.16.4.193) from the network to prevent further beaconing or lateral movement.
+2.  **Forensic Imaging**: Create a bit-for-bit image of the disk before attempting to remove the malware, as the 500 kB payload and file encryption
+
+---
+⚠️ **Fortis note:** this answer was cut off because it reached the maximum answer length, so some findings or fixes may be missing. Ask Fortis to continue, or ask about one part at a time.

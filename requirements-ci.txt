@@ -1,0 +1,22 @@
+# Packages for running the automated tests in CI (GitHub Actions).
+# The tests never load an AI model, so the model packages are left out on purpose:
+#   - llama-cpp-python (the engine)       -> tests use FORTIS_LLM_BACKEND=stub
+#   - sentence-transformers (pulls torch) -> embeddings are faked in the tests
+#   - pywebview (the desktop window)      -> imported only when the window opens
+# This keeps a CI run to a few minutes instead of downloading several GB.
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+chromadb
+rank-bm25
+pymupdf
+python-docx
+python-pptx
+openpyxl
+reportlab
+markdown-it-py
+huggingface_hub>=0.26
+matplotlib>=3.11.2
+pytest
+httpx

@@ -1,0 +1,71 @@
+Based on the provided incident report excerpts, here is the comprehensive list of Indicators of Compromise (IoCs) grouped by type, analyzed against relevant cybersecurity frameworks.
+
+### **Indicators of Compromise (IoCs) by Type**
+
+#### **1. Network Indicators (Network Traffic & Beacons)**
+These indicators represent the communication patterns and network connections established by the malware.
+
+*   **UDP Beaconing Pattern:**
+    *   **Observation:** One-way UDP packets sent to port **6892** targeting sequential IP ranges (`90.2.1.0/27`, `90.3.1.0/27`, `91.239.24.0/23`).
+    *   **Analysis:** This behavior is characteristic of the Cerber ransomware's C2 (Command and Control) channel, used for beaconing and checking in with the attacker.
+    *   **Framework Reference:** **NIST CSF DE.CM (Detect)**. The organization failed to monitor network traffic for this specific anomaly (UDP beaconing to non-standard ports) in real-time.
+    *   **Framework Reference:** **NIST CSF DE.AE (Detect)**. The analysis of network logs did not immediately flag the sequential IP targeting as an anomaly indicative of a C2 channel.
+    *   **Framework Reference:** **NIST 800-53 AU-6 (Audit and Accountability)**. The audit records (packet capture) were reviewed, but the analysis noted that the *purpose* of the beaconing was inferred rather than confirmed by host-side logs.
+
+*   **Bitcoin Wallet Lookup:**
+    *   **Observation:** Request to `api.blockcypher.com` to resolve the hard-coded Bitcoin wallet address (`17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt`).
+    *   **Analysis:** This confirms the malware's intent to locate the current Tor-gateway payment site associated with the ransomware family.
+    *   **Framework Reference:** **NIST CSF DE.AE (Detect)**. The detection of this specific API call to a cryptocurrency resolver is a high-value indicator of ransomware activity.
+
+#### **2. Host-Based Indicators (File System & Process)**
+These indicators relate to artifacts found on the compromised workstation (`Stewie-PC`).
+
+*   **Malicious Executables:**
+    *   **Observation:** Three executable downloads from `tyu.benme.com`:
+        1.  Two identical files (~165 KB).
+        2.  One distinct file (~500 KB).
+    *   **Technical Artifact:** Files do not start with the standard Windows MZ header (`4d 5a`); instead, they begin with `3d 7c 69 7e`. They were delivered encoded.
+    *   **Analysis:** The lack of a valid MZ header and the use of encoding suggest these are obfuscated payloads, likely droppers or the ransomware itself, delivered via the RIG exploit kit.
+    *   **Framework Reference:** **NIST CSF PR.AC (Protect)**. The organization failed to ensure the integrity of the endpoint; the host was vulnerable to drive-by downloads due to unpatched software (Flash Player 19.0.0.185).
+    *   **Framework Reference:** **CIS Benchmark 3.10 (CIS Controls v8.1)**. While the control specifically mentions "removable media," the principle of securing the host against unauthorized code execution aligns with hardening the OS and browser plugins to prevent exploitation.
+
+*   **Hidden IFrame / Gate Script:**
+    *   **Observation:** A hidden iframe pointing to `tyu.benme.com` was written by the script `/engine/classes/js/dle_js.js` from `retrotip.visionurbana.com.ve`.
+    *   **Analysis:** This is the "gate" mechanism that delivered the exploit kit, bypassing user interaction.
+    *   **Framework Reference:** **NIST CSF DE.AE (Detect)**. The detection of the injected script and the resulting iframe execution was part of the incident timeline but required post-incident analysis to confirm the attack vector.
+
+#### **3. Domain & IP Indicators (External Assets)**
+These are the external resources compromised or used by the threat actor.
+
+*   **Compromised / Exploited Websites:**
+    *   `www.homeimprovement.com` (104.28.18.74): The initial compromised website (C2/Gate).
+    *   `retrotip.visionurbana.com.ve`: Hosted the injected gate script.
+    *   `tyu.benme.com`: The Exploit Kit landing page and source of the malicious payloads.
+    *   `p27dokhpz2n7nvgr.1jw2lx.top`: Gateway to the Tor-hosted Cerber payment site.
+
+*   **Check-in / Communication Domains:**
+    *   `spotsbill.com` (5.188.223.104): Used for post-infection check-ins; purpose remains unconfirmed in the report.
+
+#### **4. Cryptographic & Financial Indicators**
+*   **Hard-Coded Wallet Address:**
+    *   `17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt` (Bitcoin).
+    *   **Analysis:** This specific address was hard-coded into the Cerber ransomware to facilitate the payment gateway lookup.
+    *   **Framework Reference:** **NIST CSF DE.AE (Detect)**. The analysis of the ransom page and wallet lookup confirmed the financial motive of the incident.
+
+#### **5. Behavioral & Process Indicators**
+*   **User-Agent Spoofing:**
+    *   **Observation:** Requests to `spotsbill.com` and the payment portal used an old "MSIE 7.0" User-Agent instead of the actual IE11 string.
+    *   **Analysis:** This confirms that the traffic originated from the malware, not the legitimate user, distinguishing automated C2 activity from human browsing.
+    *   **Framework Reference:** **NIST CSF DE.AE (Detect)**. The behavioral anomaly (spoofed User-Agent) was a key piece of evidence used to infer the malware's presence.
+
+---
+
+### **Summary of Framework Gaps & Recommendations**
+
+Based on the report, the following framework controls were not effectively applied during the incident window:
+
+1.  **NIST CSF DE.CM (Detect):** The network monitoring did not detect the UDP beaconing to port 6892 or the sequential IP targeting in real-time.
+2.  **NIST CSF PR.AC (Protect):** The endpoint (Windows 7) was running an outdated Flash Player (19.0.0.185), which was the primary vector for the drive-by download.
+3.  **NIST 800-53 AU-6 (Audit and Accountability):** While packet captures were taken, the report notes that host-side evidence (memory, disk logs) was not available to fully confirm the execution of the exploit or the encryption of files.
+
+**Recommendation:** Implement **NIST CSF DE.CM** by deploying network detection tools capable of identifying UDP beaconing patterns and anomalous User-Agent strings. Address **PR.AC** by enforcing patch management for Adobe Flash Player and disabling Flash content where possible.

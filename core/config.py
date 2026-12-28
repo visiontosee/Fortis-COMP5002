@@ -124,12 +124,18 @@ class Settings:
     # Stage 3: framework-aware retrieval (core/framework_router.py).
     # Set FRAMEWORK_ROUTING=0 to switch it off for before/after testing.
     framework_routing: bool = os.getenv("FRAMEWORK_ROUTING", "1") != "0"
+    # Stage 3: show each control's official title in the framework context
+    # (core/rag.py). CONTEXT_TITLES=0 switches it off for before/after testing.
+    context_titles: bool = os.getenv("CONTEXT_TITLES", "1") != "0"
     # Stage 3: reference checker (core/reference_checker.py).
     # Set REFERENCE_CHECK=0 to switch it off for before/after testing.
     reference_check: bool = os.getenv("REFERENCE_CHECK", "1") != "0"
     # Stage 3: self-check workflow (core/self_check.py): auto-continue cut-off
     # answers and suggest verified fixes for flagged references. SELF_CHECK=0 = off.
     self_check: bool = os.getenv("SELF_CHECK", "1") != "0"
+    # Stage 3: choose framework entries from the uploaded document's paragraphs, not only
+    # the question (core/document_retrieval.py, found with test C1 on 26 Dec).
+    document_framework_retrieval: bool = os.getenv("DOC_FRAMEWORK_RETRIEVAL", "1") != "0"
 
 
 def _normalize_rag_level(value: str) -> str:

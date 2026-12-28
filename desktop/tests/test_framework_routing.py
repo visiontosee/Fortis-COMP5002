@@ -96,3 +96,24 @@ def test_cis_controls_sorted_naturally(monkeypatch):
 
     assert ids[:3] == ["CIS-1", "CIS-2", "CIS-3"]
     assert ids[-1] == "CIS-18"
+
+
+def test_new_framework_entries_reach_an_existing_install(monkeypatch):
+    # T1189 was added to mitre_attack.json on 26 Dec. Before, an already seeded
+    # framework was skipped, so only fresh installs got new entries.
+    from core import vectorstore
+    entries = [{"id": "TX001", "text": "first entry"}]
+    vectorstore.seed_framework_chunks("TEST_FW", entries, force=True)
+    vectorstore.seed_framework_chunks("TEST_FW", entries + [{"id": "TX002", "text": "new entry"}])
+    ids = set(vectorstore._frameworks.get(where={"framework": "TEST_FW"})["ids"])
+    assert ids == {"TEST_FW::TX001", "TEST_FW::TX002"}
+    vectorstore._frameworks.delete(ids=list(ids))
+
+
+def test_verbatim_framework_document_is_not_mixed_with_built_ins():
+    from core import vectorstore
+    vectorstore.load_verbatim_framework_document("TEST_FW2", "official.pdf", ["official text"])
+    vectorstore.seed_framework_chunks("TEST_FW2", [{"id": "TX001", "text": "built-in"}])
+    metas = vectorstore._frameworks.get(where={"framework": "TEST_FW2"})["metadatas"]
+    assert [m["source_type"] for m in metas] == ["verbatim_official"]
+    vectorstore._frameworks.delete(ids=vectorstore._frameworks.get(where={"framework": "TEST_FW2"})["ids"])

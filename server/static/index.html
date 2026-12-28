@@ -461,7 +461,6 @@ async function loadEngagements() {
       activeId = act.id;
     } catch { activeId = null; }
     renderEngagements();
-    await refreshFiles();
     updateComposerState();
     await restoreChatHistory();
   } catch (e) { status('Failed to load engagements: ' + e.message, true); }
@@ -833,7 +832,7 @@ async function refreshModelDialog() {
   const list = $('tier-list');
   list.innerHTML = '';
   const roleGroups = [
-    { key: 'chat', label: 'Chat & analysis', roles: ['chat'] },
+    { key: 'chat', label: 'Chat & analysis', roles: ['general'] },
     { key: 'grc', label: 'GRC policy review', roles: ['grc'] },
     { key: 'code', label: 'Code review', roles: ['code'] },
     { key: 'osint', label: 'OSINT / CTI', roles: ['osint', 'cti'] },
@@ -964,9 +963,18 @@ let rpHideTimer = null;
 function looksLikeReportRequest(text) {
   const t = (text || '').toLowerCase();
   if (/^\/report\b/.test(t)) return true;
-  const action = /\b(generate|create|give|make|produce|write|export|download|build)\b/;
-  const deliverable = /\b(report|deck|presentation|docx|pptx|pdf|write-?up)\b/;
-  return action.test(t) && deliverable.test(t);
+  // Same rule as core/report_intent.py: an action word up to 7 words before the
+  // deliverable, and the deliverable not used as a source ("evidence from the report").
+  const action = /^(generate|create|give|make|produce|write|export|download|build)$/;
+  const deliverable = /\b(report|deck|presentation|docx|pptx|pdf|write-?up)\b/g;
+  const sourceWords = ['from', 'in', 'of', 'within', 'inside', 'on', 'about', 'per', 'according'];
+  let m;
+  while ((m = deliverable.exec(t)) !== null) {
+    const before = t.slice(0, m.index).match(/[a-z'-]+/g) || [];
+    if (before.slice(-3).some(w => sourceWords.includes(w))) continue;
+    if (before.slice(-7).some(w => action.test(w))) return true;
+  }
+  return false;
 }
 
 function reportProgressCpuSuffix() {

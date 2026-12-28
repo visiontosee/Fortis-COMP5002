@@ -1,0 +1,77 @@
+Based on the packet capture analysis of the Cerber ransomware infection on **Stewie-PC (172.16.4[.]193)**, the following incident response steps are required immediately. These actions are grounded in **NIST SP 800-53 Rev. 5** and **CIS Controls v8.1**.
+
+### 1. Immediate Containment (Isolate the Host)
+**Action:** Disconnect **Stewie-PC** from the network immediately.
+*   **Rationale:** The capture shows active C2 communication via UDP beacons to sequential IP ranges on port 6892 (Frames 22:55:17–22:55:51). Keeping the host connected risks lateral movement, further data exfiltration, or propagation to other hosts on the 172.16.4[.]0 subnet.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5, IR-4 (Incident Handling):** "Containment... includes... isolating affected systems."
+    *   **CIS Control 17:** "Isolate affected systems from the network to prevent lateral movement."
+
+### 2. Evidence Preservation and Forensic Analysis
+**Action:** Before disconnecting the host, if possible, capture volatile memory (RAM) and disk images. If the host must be disconnected immediately, preserve the packet capture (already done) and any local logs (Event Viewer, Windows Defender/EDR logs, browser history).
+*   **Rationale:** The report notes that file encryption has not yet been confirmed ("Not observed: file encryption itself"). You must determine the scope of encryption to assess data loss. Additionally, the malware uses a "MSIE 7.0" User-Agent for C2 traffic, indicating significant obfuscation; full disk imaging is required to identify hidden processes or rootkits.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5, IR-4 (Incident Handling):** "Preserve evidence... for forensic analysis."
+    *   **NIST SP 800-53 Rev. 5, IR-6 (Incident Reporting):** "Provide incident reporting information... including the scope of the incident."
+
+### 3. Investigation and Scope Determination
+**Action:** Analyze the disk image and memory dump to answer the open questions identified in the report:
+1.  **Encryption Scope:** Identify which files and file shares were encrypted. Cerber typically encrypts documents, images, and videos.
+2.  **Persistence Mechanisms:** Identify how the malware persists (e.g., registry keys, scheduled tasks, startup folders) to prevent re-infection upon reboot.
+3.  **Lateral Movement:** Check for any other hosts in the 172.16.4[.]0 subnet that may have contacted the C2 domains (`tyu.benme.com`, `retrotip.visionurbana.com.ve`) or received the same exploit kit payloads.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5, IR-4 (Incident Handling):** "Detection and analysis... to determine the scope of the incident."
+    *   **MITRE ATT&CK:** Tactic **T1566.001** (Phishing: Spearphishing Attachment) and **T1566.002** (Phishing: Spearphishing Link) led to **T1486** (Exploit Public-Facing Application) and **T1059.001** (Command and Control: Web Shell).
+
+### 4. Eradication and Remediation
+**Action:**
+1.  **Remove Malware:** Manually remove Cerber ransomware artifacts (files, registry keys, scheduled tasks) identified during investigation.
+2.  **Patch Vulnerabilities:** The root cause was **Adobe Flash Player 19.0.0.185** (outdated). Update the system to the latest version of Flash Player or, preferably, disable Flash Player entirely on Windows 7 as it is no longer supported.
+3.  **Hardening:** Disable macros in Office documents and enable SmartScreen/Smart Filter in Internet Explorer 11.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5, IR-4 (Incident Handling):** "Eradication... removing the threat."
+    *   **NIST SP 800-53 Rev. 5, SC-6 (System and Information Integrity):** "Ensure that software components are updated and patched."
+    *   **OWASP Top 10:** Address **A6:2021 Broken Access Control** (if the exploit kit logic relied on it) and **A9:2021 Security Misconfiguration** (outdated plugins).
+
+### 5. Recovery
+**Action:**
+1.  **Restore Data:** If files were encrypted, restore them from a known-good backup. Do not attempt to decrypt Cerber ransomware manually unless you have a verified, trusted decryption tool (which is rare for this specific strain).
+2.  **Rebuild:** If the system is heavily compromised or backups are suspect, rebuild the Windows 7 workstation from a clean image.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5, IR-4 (Incident Handling):** "Recovery... restoring systems to normal operation."
+    *   **NIST SP 800-53 Rev. 5, CP-9 (Backup and Recovery):** "Ensure that backup and recovery procedures are tested and updated."
+
+### 6. Post-Incident Activity and Reporting
+**Action:**
+1.  **Report:** Document the incident, including the timeline, indicators of compromise (IoCs), and remediation steps. Submit this to the designated authorities per policy.
+2.  **Review:** Update the Incident Response Plan (IRP) based on lessons learned.
+3.  **Training:** Conduct awareness training for users regarding the risks of visiting compromised sites and the dangers of outdated software.
+*   **Framework Reference:**
+    *   **NIST SP 800-53 Rev. 5, IR-8 (Incident Response Plan):** "Develop an incident response plan... reviewed and updated at least annually."
+    *   **NIST SP 800-53 Rev. 5, IR-6 (Incident Reporting):** "Require personnel to report suspected security incidents."
+    *   **CIS Control 17:** "Conduct incident response exercises and reviews."
+
+### Summary of Severity and Risk
+*   **Severity:** **High** (Confirmed ransomware infection, active C2 communication, potential data encryption).
+*   **Risk:** Immediate data loss, potential lateral movement, and reputational damage if the breach is publicized.
+
+**Next Step:** Execute **Containment** (Network Isolation) immediately to stop the UDP beacon traffic.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 4 verified, 5 to fix, 1 not in Fortis's data
+- ⚠️ MITRE ATT&CK T1566.001: the answer calls it "Phishing: Spearphishing Attachment", but T1566.001 is **Phishing (parent technique T1566)** · [source](https://attack.mitre.org/techniques/T1566/001/)
+- ⚠️ MITRE ATT&CK T1566.002: the answer calls it "Phishing: Spearphishing Link", but T1566.002 is **Phishing (parent technique T1566)** · [source](https://attack.mitre.org/techniques/T1566/002/)
+- ⚠️ MITRE ATT&CK T1486: the answer calls it "Exploit Public-Facing Application"; that title belongs to T1190 (Exploit Public-Facing Application), but T1486 is **Data Encrypted for Impact** · [source](https://attack.mitre.org/techniques/T1486/)
+- ⚠️ MITRE ATT&CK T1059.001: the answer calls it "Command and Control: Web Shell", but T1059.001 is **Command and Scripting Interpreter (parent technique T1059)** · [source](https://attack.mitre.org/techniques/T1059/001/)
+- ⚠️ CIS Controls CIS-17: the answer calls it ""Isolate affected systems from the network to prevent lateral movement", but CIS-17 is **Incident Response Management** · [source](https://www.cisecurity.org/controls)
+- ❓ NIST SP 800-53 SC-6: not in Fortis's data, so it can't be checked here
+- ✅ NIST SP 800-53 IR-4: Incident Handling · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ✅ NIST SP 800-53 IR-6: Incident Reporting · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ✅ NIST SP 800-53 CP-9: System Backup · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ✅ NIST SP 800-53 IR-8: Incident Response Plan · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+
+**Suggested corrections (self-check):** Fortis re-checked the flagged references against its framework data and suggests:
+- Instead of T1566.001, use **T1566: Phishing** ✅ · [source](https://attack.mitre.org/techniques/T1566/)
+- Instead of T1566.002, use **T1566: Phishing** ✅ · [source](https://attack.mitre.org/techniques/T1566/)
+- Instead of T1486, use **T1190: Exploit Public-Facing Application** ✅ · [source](https://attack.mitre.org/techniques/T1190/)
+- Instead of T1059.001, use **TA0011: Command and Control** ✅ · [source](https://attack.mitre.org/tactics/TA0011/)

@@ -1,0 +1,95 @@
+As Fortis, I will outline the prioritization strategy for a new web application based on the **OWASP Top 10:2025** framework. In a new application, the "first" checks depend on the application's lifecycle stage (e.g., design phase vs. runtime testing). However, to ensure a robust security posture from day one, I recommend addressing these risks in the following order of materiality and impact.
+
+### 1. Foundational Security & Architecture (The "Must-Haves")
+Before writing a single line of business logic, these controls must be established to prevent catastrophic failure.
+
+*   **A06: Insecure Design**
+    *   **Why First:** This is the root cause of many other vulnerabilities. If the threat model is flawed or security is not considered during the architecture phase, subsequent coding efforts cannot fully mitigate the risk.
+    *   **Action:** Conduct a Threat Modeling session immediately. Define the threat model, identify attack surfaces, and define security requirements before development begins.
+    *   **Severity:** **Critical** (Preventive). If ignored, the application is fundamentally vulnerable regardless of code quality.
+
+*   **A02: Security Misconfiguration**
+    *   **Why First:** A misconfigured server or cloud environment can expose the application to attacks before the application logic is even tested. This includes default credentials, unnecessary services, and missing security headers.
+    *   **Action:** Ensure the deployment environment is hardened according to CIS Benchmarks. Disable default accounts, remove unnecessary services, and configure security headers (CSP, X-Frame-Options, etc.) immediately upon deployment.
+    *   **Severity:** **High**. A misconfigured environment can lead to immediate compromise.
+
+### 2. Core Application Logic & Data Protection
+Once the foundation is set, focus on the mechanisms that protect data and user identity.
+
+*   **A04: Cryptographic Failures**
+    *   **Why Second:** In a new app, you must ensure data in transit and at rest is protected. Using deprecated algorithms or hard-coded keys is a common entry point for data exfiltration.
+    *   **Action:** Enforce TLS 1.3 for all communications. Use strong encryption (AES-256) for sensitive data at rest. Implement a secure key management system (HSM or KMS); never hard-code keys in the codebase.
+    *   **Severity:** **High**. Breaches of confidentiality are often the primary business impact.
+
+*   **A07: Authentication Failures**
+    *   **Why Third:** If users cannot be verified reliably, the rest of the system is useless. Weak passwords, lack of MFA, or poor session management allow attackers to impersonate users.
+    *   **Action:** Enforce strong password policies. Implement Multi-Factor Authentication (MFA) for all users, especially admins. Use secure session management (secure cookies, short lifetimes) and implement account lockout policies to prevent brute-force attacks.
+    *   **Severity:** **High**. Identity compromise is the most common vector for lateral movement.
+
+### 3. Input Validation & Injection
+These are the most common implementation-level bugs that lead to data corruption or theft.
+
+*   **A05: Injection**
+    *   **Why Fourth:** This covers SQL, OS shell, LDAP, and NoSQL injection. It is often the result of failing to validate or sanitize input before processing.
+    *   **Action:** Implement strict input validation and output encoding. Prefer parameterized queries (prepared statements) over string concatenation. Use a Web Application Firewall (WAF) as a defense-in-depth layer, but rely on code-level fixes as the primary control.
+    *   **Severity:** **Critical**. Injection flaws can lead to full database compromise or remote code execution.
+
+*   **A01: Broken Access Control**
+    *   **Why Fifth:** This includes SSRF (Server-Side Request Forgery) and general authorization failures. Users must not be able to access resources they are not authorized to see or perform actions outside their limits.
+    *   **Action:** Implement Least Privilege principles. Ensure that every request is validated against the user's role and permissions, not just the resource's owner. Specifically, block SSRF by validating destination URLs against an allow-list.
+    *   **Severity:** **Critical**. Broken access control allows attackers to bypass intended boundaries and access internal systems or data.
+
+### 4. Supply Chain & Integrity
+With the rise of complex dependencies, these risks are now top-tier concerns.
+
+*   **A03: Software Supply Chain Failures**
+    *   **Why Sixth:** Compromised third-party libraries or build tools can introduce vulnerabilities or backdoors into your application.
+    *   **Action:** Implement Software Composition Analysis (SCA) to scan dependencies for known vulnerabilities. Sign your build artifacts and verify the integrity of all third-party components before deployment.
+    *   **Severity:** **High**. A compromised dependency can render the entire application vulnerable.
+
+*   **A08: Software or Data Integrity Failures**
+    *   **Why Seventh:** Without integrity checks, an attacker can tamper with code or data in transit without detection.
+    *   **Action:** Implement cryptographic signing for critical data and code updates. Ensure CI/CD pipelines verify the integrity of artifacts before they reach production.
+    *   **Severity:** **Medium/High**. Essential for maintaining trust and preventing tampering.
+
+### 5. Operational & Resilience Controls
+These ensure the application behaves safely under stress and that issues are detected.
+
+*   **A10: Mishandling of Exceptional Conditions**
+    *   **Why Eighth:** Applications often fail to handle errors gracefully, leading to crashes, information leakage (stack traces), or fail-open behaviors that bypass security controls.
+    *   **Action:** Implement robust error handling that logs errors internally but returns generic messages to the user. Ensure that error handling does not expose internal system details to attackers.
+    *   **Severity:** **Medium**. Can lead to denial of service or information disclosure.
+
+*   **A09: Logging & Alerting Failures**
+    *   **Why Ninth:** Even if you prevent attacks, you must detect them. Insufficient logging means breaches go unnoticed until it's too late.
+    *   **Action:** Implement structured logging for security-relevant events (login attempts, permission changes, errors). Configure SIEM integration to generate alerts for suspicious patterns, not just log them.
+    *   **Severity:** **Medium**. Critical for incident response and compliance.
+
+### Summary of Priority
+1.  **A06 (Insecure Design)** - Architecture & Threat Modeling
+2.  **A02 (Misconfiguration)** - Environment Hardening
+3.  **A04 (Cryptography)** - Data Protection
+4.  **A07 (Authentication)** - Identity Management
+5.  **A05 (Injection)** - Input Validation
+6.  **A01 (Access Control)** - Authorization Logic
+7.  **A03 (Supply Chain)** - Dependency Management
+8.  **A08 (Integrity)** - Code/Data Verification
+9.  **A10 (Exceptions)** - Error Handling
+10. **A09 (Logging)** - Monitoring & Detection
+
+**Recommendation:** For a new application, prioritize **A06, A02, A04, A07, and A05** during the design and initial coding phases. Do not skip **A03** until the dependency management strategy is in place.
+
+*Note: This advice is based on the OWASP Top 10:2025 framework. If you have specific code snippets, configurations, or logs to review against these controls, please upload them for a detailed assessment.*
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 10 verified, 0 to fix, 0 not in Fortis's data
+- ✅ OWASP Top 10 A06:2025: Insecure Design · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A02:2025: Security Misconfiguration · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A04:2025: Cryptographic Failures · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A07:2025: Authentication Failures · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A05:2025: Injection · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A01:2025: Broken Access Control · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A03:2025: Software Supply Chain Failures · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A08:2025: Software or Data Integrity Failures · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A10:2025: Mishandling of Exceptional Conditions · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A09:2025: Logging & Alerting Failures · [source](https://owasp.org/Top10/2025/)

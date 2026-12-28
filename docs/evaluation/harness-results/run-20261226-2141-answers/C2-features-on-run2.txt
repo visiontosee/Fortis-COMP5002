@@ -1,0 +1,74 @@
+Based on the provided incident report excerpts, here is the comprehensive list of Indicators of Compromise (IoCs) grouped by type, mapped to relevant MITRE ATT&CK techniques and frameworks.
+
+### **1. Network Indicators (IP Addresses & Ports)**
+These indicators represent the network infrastructure used for command and control (C2), data exfiltration, or beaconing.
+
+| Indicator | Type | Role / Function | MITRE ATT&CK Mapping | Framework Reference |
+| :--- | :--- | :--- | :--- | :--- |
+| `104.28.18.74` | IP Address | Compromised website hosting the initial payload delivery. | **T1189** (Drive-by Compromise) | MITRE ATT&CK v15.1 |
+| `139.59.160.143` | IP Address | Host for the injected "gate" script (`/engine/classes/js/dle_js.js`). | **T1189** (Drive-by Compromise) | MITRE ATT&CK v15.1 |
+| `194.87.234.129` | IP Address | Exploit kit landing page (`tyu.benme.com`). | **T1189** (Drive-by Compromise) | MITRE ATT&CK v15.1 |
+| `5.188.223.104` | IP Address | Post-infection check-in server (`spotsbill.com`). | **T1071.001** (Application Layer Protocol) | MITRE ATT&CK v15.1 |
+| `198.105.121.50` | IP Address | Gateway to the Tor-hosted payment site (`p27dokhpz2n7nvgr.1jw2lx.top`). | **T1078** (Valid Accounts) / **T1486** (Data Encrypted for Impact) | MITRE ATT&CK v15.1 |
+| `90.2.1.0/27`, `90.3.1.0/27`, `91.239.24.0/23` | IP Ranges | Destination ranges for the Cerber UDP beacon (Port 6892). | **T1071.001** (Application Layer Protocol) | MITRE ATT&CK v15.1 |
+
+### **2. Domain Indicators (URLs & Hostnames)**
+These indicators represent the domains used for delivery, exfiltration, and payment.
+
+| Indicator | Type | Role / Function | MITRE ATT&CK Mapping | Framework Reference |
+| :--- | :--- | :--- | :--- | :--- |
+| `www.homeimprovement.com` | Domain | Compromised website (initial entry point). | **T1189** (Drive-by Compromise) | MITRE ATT&CK v15.1 |
+| `retrotip.visionurbana.com.ve` | Domain | Host for the injected gate script. | **T1189** (Drive-by Compromise) | MITRE ATT&CK v15.1 |
+| `tyu.benme.com` | Domain | Exploit kit landing page delivering Flash exploits and payloads. | **T1189** (Drive-by Compromise) | MITRE ATT&CK v15.1 |
+| `spotsbill.com` | Domain | Post-infection check-in server (purpose unconfirmed). | **T1071.001** (Application Layer Protocol) | MITRE ATT&CK v15.1 |
+| `api.blockcypher.com` | Domain | Used for Bitcoin wallet lookup. | **T1078** (Valid Accounts) | MITRE ATT&CK v15.1 |
+| `p27dokhpz2n7nvgr.1jw2lx.top` | Domain | Tor-hosted gateway for ransom payment. | **T1486** (Data Encrypted for Impact) | MITRE ATT&CK v15.1 |
+
+### **3. File & Artifact Indicators**
+These indicators represent malicious files, encoded payloads, and specific artifacts observed in the traffic.
+
+| Indicator | Type | Role / Function | MITRE ATT&CK Mapping | Framework Reference |
+| :--- | :--- | :--- | :--- | :--- |
+| `/engine/classes/js/dle_js.js` | File Path | Gate script that writes the hidden iframe. | **T1189** (Drive-by Compromise) | MITRE ATT&CK v15.1 |
+| `17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt` | Bitcoin Address | Hard-coded wallet used to locate the `.top` payment gateway. | **T1486** (Data Encrypted for Impact) | MITRE ATT&CK v15.1 |
+| `EE7E-AD39-7D8C-080C-18BF` | String | Victim ID path on the payment portal. | **T1486** (Data Encrypted for Impact) | MITRE ATT&CK v15.1 |
+| `3d 7c 69 7e` (Hex) | Byte Sequence | Malicious executable header (non-MZ). Indicates encoded payload. | **T1059** (Executable) | MITRE ATT&CK v15.1 |
+| `500 kB payload` | File Size | Second, unconfirmed payload delivered by the exploit kit. | **T1059** (Executable) | MITRE ATT&CK v15.1 |
+
+### **4. Behavioral & Process Indicators**
+These indicators describe the specific actions and patterns observed during the attack.
+
+| Indicator | Type | Role / Function | MITRE ATT&CK Mapping | Framework Reference |
+| :--- | :--- | :--- | :--- | :--- |
+| **UDP Port 6892** | Network Port | Beacon port used by Cerber to communicate with C2 servers. | **T1071.001** (Application Layer Protocol) | MITRE ATT&CK v15.1 |
+| **MSIE 7.0 User-Agent** | String | Faked browser string used by malware to mimic older IE behavior. | **T1053.005** (Browser Usage) | MITRE ATT&CK v15.1 |
+| **Hidden Iframe** | Artifact | Off-screen iframe injected by the gate script to load the exploit kit. | **T1189** (Drive-by Compromise) | MITRE ATT&CK v15.1 |
+| **Flash Exploit** | Technique | Exploitation of Adobe Flash Player 19.0.0.185 (CVE-2017-11889). | **T1189** (Drive-by Compromise) | MITRE ATT&CK v15.1 |
+
+### **Summary of Attack Chain (TTPs)**
+Based on the evidence, the attack followed this TTP sequence:
+1.  **T1189 (Drive-by Compromise):** User visited a compromised site (`www.homeimprovement.com`), triggering an injected script (`dle_js.js`) that loaded an exploit kit (`tyu.benme.com`).
+2.  **T1059 (Executable):** The kit delivered encoded executables (165 kB and 500 kB) via Flash exploitation.
+3.  **T1071.001 (Application Layer Protocol):** The malware established a persistent UDP beacon (Port 6892) to C2 servers.
+4.  **T1486 (Data Encrypted for Impact):** The malware contacted the ransom portal (`p27dokhpz2n7nvgr.1jw2lx.top`) and initiated the encryption process (inferred from the "Cerber Decryptor" page).
+
+**Severity Rating:** **Critical**
+*   **Justification:** The system is confirmed compromised with active ransomware (Cerber) that has likely encrypted data and established a persistent C2 channel. Immediate containment and eradication are required.
+
+**Recommendation:**
+*   **Isolate:** Immediately disconnect `Stewie-PC` (172.16.4.193) from the network to prevent lateral movement and further beaconing.
+*   **Verify Encryption:** Run a file integrity check or `fsutil` command to confirm which files were encrypted (as noted in the report's open questions).
+*   **Eradicate:** Remove all identified IoCs (files, IPs, domains) from the host.
+*   **Remediate:** Patch Adobe Flash Player and update all browser versions to prevent recurrence of T1189.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 4 verified, 2 to fix, 0 not in Fortis's data
+- ⚠️ MITRE ATT&CK T1059: the answer calls it "Executable"; that title belongs to TA0002 (Execution), but T1059 is **Command and Scripting Interpreter** · [source](https://attack.mitre.org/techniques/T1059/)
+- ⚠️ MITRE ATT&CK T1053.005: the answer calls it "Browser Usage", but T1053.005 is **Scheduled Task/Job (parent technique T1053)** · [source](https://attack.mitre.org/techniques/T1053/005/)
+- ✅ MITRE ATT&CK T1189: Drive-by Compromise · [source](https://attack.mitre.org/techniques/T1189/)
+- ✅ MITRE ATT&CK T1071.001: Application Layer Protocol (parent technique T1071) (sub-technique not in Fortis's data; checked parent T1071) · [source](https://attack.mitre.org/techniques/T1071/001/)
+- ✅ MITRE ATT&CK T1078: Valid Accounts · [source](https://attack.mitre.org/techniques/T1078/)
+- ✅ MITRE ATT&CK T1486: Data Encrypted for Impact · [source](https://attack.mitre.org/techniques/T1486/)
+
+**Suggested corrections (self-check):** Fortis re-checked the flagged references against its framework data and suggests:
+- Keep T1059, but its title is **Command and Scripting Interpreter** ✅ · [source](https://attack.mitre.org/techniques/T1059/)

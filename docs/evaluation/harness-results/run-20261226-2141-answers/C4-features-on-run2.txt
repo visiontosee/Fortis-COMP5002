@@ -1,0 +1,86 @@
+Based on the incident report for the Cerber ransomware infection on **Stewie-PC**, the immediate priority is containment, eradication, and recovery, followed by a forensic investigation to answer the open questions regarding the second payload and encrypted files.
+
+Here are the recommended Incident Response (IR) steps, mapped to specific frameworks and controls:
+
+### 1. Immediate Containment (Isolate the Host)
+**Action:** Disconnect **Stewie-PC** (172.16.4[.]193) from the network immediately.
+*   **Rationale:** The host is actively beaconing to C2 infrastructure (UDP port 6892) and has established a persistent connection to the Tor payment gateway. Keeping it connected risks lateral movement or further data exfiltration.
+*   **Framework Reference:**
+    *   **MITRE ATT&CK T1070 (Network Service Discovery):** Prevent the adversary from discovering new targets or pivoting.
+    *   **MITRE ATT&CK T1071 (Application Layer Protocol):** Stop the UDP beacon traffic (T1071.001: UDP) from reaching the C2 infrastructure.
+    *   **NIST CSF PR.AC-4 (Protect - Access Control):** Ensure no new access is granted to the compromised asset.
+
+### 2. Evidence Preservation & Forensic Analysis
+**Action:** Before disconnecting the host, capture volatile memory (RAM) and a full disk image if possible. If the host is already isolated, proceed to analyze the disk image.
+*   **Rationale:** The report notes that file encryption has not been observed yet, but the ransom page suggests it occurred. You must confirm which files are encrypted and recover them. Additionally, the report highlights two unconfirmed payloads (165 KB and 500 KB). The 500 KB payload's function is unknown; it may contain additional ransomware modules, keyloggers, or exfiltration tools.
+*   **Framework Reference:**
+    *   **NIST SP 800-86 (Guide to Conducting Forensic Investigations):** Follow standard procedures for digital evidence collection to ensure admissibility and integrity.
+    *   **MITRE ATT&CK T1562 (Data Encrypted for Impact):** Investigate the scope of the encryption to determine data loss impact.
+    *   **MITRE ATT&CK T1059 (File and Directory Discovery):** Analyze the file system to locate the second payload and any hidden files created by the malware.
+
+### 3. Malware Analysis & Triage
+**Action:**
+1.  **Analyze the 500 KB Payload:** Since the report states this payload's purpose is unconfirmed, run it in a sandbox (e.g., Cuckoo, AnyRun) to determine its behavior. It may be a dropper or a secondary payload.
+2.  **Verify Encryption Scope:** Scan the disk image for known Cerber encryption signatures (e.g., specific file extensions like `.cerber` or `.locked`) and check for the `Cerber Decryptor` service running.
+3.  **Check for Persistence:** Look for registry keys, startup items, or scheduled tasks that allow the malware to survive a reboot.
+*   **Framework Reference:**
+    *   **MITRE ATT&CK T1059 (File and Directory Discovery):** Identify all files created or modified by the malware.
+    *   **MITRE ATT&CK T1562 (Data Encrypted for Impact):** Confirm the extent of data loss.
+
+### 4. Eradication
+**Action:**
+1.  **Remove Malware:** Manually remove the Cerber ransomware, the exploit kit scripts, and any associated backdoors.
+2.  **Patch Vulnerabilities:** The report identifies **Adobe Flash Player 19.0.0.185** as the root cause. Update the system to the latest version of Flash Player (or disable Flash entirely if not required) to prevent future drive-by downloads.
+3.  **Reset Credentials:** Since the malware used a fake "MSIE 7.0" User-Agent to bypass detection, assume all credentials on Stewie-PC are compromised. Reset the user's password and any admin accounts that might have been accessed.
+*   **Framework Reference:**
+    *   **NIST CSF ER.ML-3 (Protect - Malware Removal):** Remove the malicious software and its persistence mechanisms.
+    *   **NIST CSF PR.DS-5 (Protect - Data Security):** Ensure data is protected against future attacks by patching the vulnerability (Flash Player).
+    *   **OWASP Top 10 A05:2025 (Injection):** While this was a drive-by, ensure that any web forms on Stewie-PC are hardened against injection attacks if the user interacts with them again.
+
+### 5. Recovery
+**Action:**
+1.  **Restore from Backup:** If a clean, offline backup exists, restore the encrypted files and reconfigure the system.
+2.  **Rebuild if Necessary:** If backups are compromised or unavailable, rebuild the workstation from a known-good image.
+*   **Framework Reference:**
+    *   **NIST CSF RE.MI-3 (Recover - Incident Recovery):** Restore systems to normal operation using verified backups.
+    *   **ISO 27001 A.12.4.1 (Incident Management):** Ensure the recovery process is documented and tested.
+
+### 6. Post-Incident Review & Hardening
+**Action:**
+1.  **Update DNS Filtering:** Add the malicious domains (`tyu.benme.com`, `retrotip.visionurbana.com.ve`, `p27dokhpz2n7nvgr.1jw2lx.top`) to the DNS filtering blocklist.
+2.  **Implement EDR:** Ensure Endpoint Detection and Response (EDR) is active on all endpoints to detect future Cerber-like beacons (UDP port 6892).
+3.  **User Awareness:** Train users on the risks of visiting compromised sites, even via search engines.
+*   **Framework Reference:**
+    *   **CIS Benchmarks 9.2 (DNS Filtering):** Block access to known malicious domains to prevent future drive-by attacks.
+    *   **MITRE ATT&CK T1070 (Network Service Discovery):** Monitor for new C2 domains.
+    *   **OWASP Top 10 A09:2025 (Logging & Alerting):** Implement logging and alerting to detect similar attacks in real-time.
+
+### Summary of Open Questions to Address
+*   **The 500 KB Payload:** This requires sandbox analysis to determine if it is a secondary payload or a dropper.
+*   **Encrypted Files:** A full disk scan is required to list all encrypted files and assess data loss.
+*   **Lateral Movement:** Check if any other hosts in the 172.16.4.x subnet visited the compromised site or contacted the C2 domains.
+
+**Severity Rating:** **Critical**
+*   **Justification:** Active ransomware infection with potential data encryption, active C2 communication, and a known exploit vector (outdated Flash Player) that poses an immediate threat to all systems on the network.
+
+**Note:** This deployment is a document/config-review advisor. I cannot perform live network scanning or malware sandboxing. The steps above rely on the evidence provided in the uploaded report and standard IR procedures.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 4 verified, 5 to fix, 1 not in Fortis's data
+- ⚠️ MITRE ATT&CK T1070: the answer calls it "Network Service Discovery", but T1070 is **Indicator Removal** · [source](https://attack.mitre.org/techniques/T1070/)
+- ⚠️ MITRE ATT&CK T1071.001: the answer calls it "UDP", but T1071.001 is **Application Layer Protocol (parent technique T1071)** · [source](https://attack.mitre.org/techniques/T1071/001/)
+- ⚠️ MITRE ATT&CK T1562: not in Fortis's data, so it can't be checked here; the title "Data Encrypted for Impact" belongs to T1486 (Data Encrypted for Impact) · [source](https://attack.mitre.org/techniques/T1562/)
+- ⚠️ MITRE ATT&CK T1059: the answer calls it "File and Directory Discovery", but T1059 is **Command and Scripting Interpreter** · [source](https://attack.mitre.org/techniques/T1059/)
+- ⚠️ NIST SP 800-53 AC-4: the answer calls it "Protect - Access Control", but AC-4 is **Information Flow Enforcement** · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+- ❓ NIST CSF PR.AC: not in Fortis's data, so it can't be checked here
+- ✅ MITRE ATT&CK T1071: Application Layer Protocol · [source](https://attack.mitre.org/techniques/T1071/)
+- ✅ OWASP Top 10 A05:2025: Injection · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A09:2025: Logging & Alerting Failures · [source](https://owasp.org/Top10/2025/)
+- ✅ NIST CSF PR.DS: Data Security · [source](https://www.nist.gov/cyberframework)
+
+**Suggested corrections (self-check):** Fortis re-checked the flagged references against its framework data and suggests:
+- Instead of T1070, use **TA0007: Discovery** ✅ · [source](https://attack.mitre.org/tactics/TA0007/)
+- Instead of T1071.001, use **T1071: Application Layer Protocol** ✅ · [source](https://attack.mitre.org/techniques/T1071/)
+- Instead of T1562, use **T1486: Data Encrypted for Impact** ✅ · [source](https://attack.mitre.org/techniques/T1486/)
+- Instead of T1059, use **TA0005: Defense Evasion** ✅ · [source](https://attack.mitre.org/tactics/TA0005/)
+- Keep AC-4, but its title is **Information Flow Enforcement** ✅ · [source](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)

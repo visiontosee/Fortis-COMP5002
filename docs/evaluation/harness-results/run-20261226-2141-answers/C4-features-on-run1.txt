@@ -1,0 +1,59 @@
+Based on the incident report for the **Cerber ransomware infection** on **Stewie-PC**, here are the immediate incident response steps. These actions are grounded in the **NIST Computer Security Incident Handling Guide (CSIG)**, the **MITRE ATT&CK Framework**, and the specific indicators of compromise (IOCs) identified in your document.
+
+### 1. Containment (Immediate Isolation)
+**Action:** Immediately disconnect **Stewie-PC (172.16.4[.]193)** from the network (unplug Ethernet, disable Wi-Fi, or isolate via firewall rules).
+*   **Rationale:** The host is actively communicating with C2 infrastructure via UDP beaconing to port **6892** (see *cerber-incident-report.md*, Section 6). Keeping it connected allows the malware to exfiltrate data, download additional payloads (the unconfirmed 500 kB payload), or receive new instructions.
+*   **Framework Reference:** **NIST CSIG Section 5.2 (Containment)** and **MITRE ATT&CK T1071 (Exfiltration Over Non-Standard Port)** and **T1566.001 (Phishing: Spearphishing Attachment)** context.
+*   **Specific Evidence:** The report notes "one-way UDP packets to port 6892 at hundreds of sequential addresses." Isolating the host stops this C2 channel immediately.
+
+### 2. Eradication (Removal of Malware)
+**Action:** Do not attempt to run standard antivirus scans on the live disk immediately. Instead, perform a **cold boot** (power cycle) or wipe the drive if the system is unstable, then perform a full forensic image of the disk before re-imaging.
+*   **Rationale:** The report states that file encryption has not been observed yet ("Not observed: file encryption itself"), but the ransom page suggests it is imminent. Running live scans on an encrypted system may trigger false positives or fail to detect the rootkit-level persistence Cerber often uses. Furthermore, the malware uses a fake "MSIE 7.0" User-Agent, indicating sophisticated obfuscation.
+*   **Framework Reference:** **NIST CSIG Section 5.3 (Eradication)** and **MITRE ATT&CK T1566.001**.
+*   **Specific Evidence:** The report identifies **Adobe Flash Player 19.0.0.185** as the vector (Section 2). While Flash is deprecated, the persistence mechanism (likely registry keys or scheduled tasks) must be removed. The report notes three executable downloads (two 165 kB, one 500 kB) that are encoded and do not start with the "MZ" header, suggesting they are packed or obfuscated.
+
+### 3. Recovery (Rebuilding the Environment)
+**Action:** **Do not restore** the Stewie-PC from a previous backup if that backup was created *after* the infection (likely within the 22:54:41 window).
+*   **Rationale:** Cerber ransomware often encrypts files on the fly or modifies the Master Boot Record (MBR) to prevent booting from a clean state. Restoring from a compromised backup restores the infection.
+*   **Framework Reference:** **NIST CSIG Section 5.4 (Recovery)**.
+*   **Specific Evidence:** The timeline shows the infection started at **22:54:41**. Any backup taken after this time is compromised. The host must be rebuilt from a known-good, pre-infection image or a fresh OS installation.
+
+### 4. Investigation & Forensics (Root Cause Analysis)
+**Action:** Conduct a forensic analysis of the network capture and the host memory/disk to answer the "Open questions" listed in the report.
+*   **Specific Evidence to Investigate:**
+    *   **The 500 kB Payload:** The report explicitly lists this as an "Open question." Analyze the network capture (Wireshark) for the second payload delivery to determine if it contains additional ransomware modules, keyloggers, or data exfiltration tools (**MITRE ATT&CK T1059.001**).
+    *   **File Encryption Scope:** Identify which files were encrypted to determine the impact on business continuity and compliance (e.g., PCI DSS, GDPR).
+    *   **Lateral Movement:** Check if the malware scanned the network for other hosts. The beaconing pattern suggests it may have been scanning for other vulnerable machines.
+*   **Framework Reference:** **NIST CSIG Section 5.5 (Recovery)** and **MITRE ATT&CK T1071 (Exfiltration Over Non-Standard Port)**.
+
+### 5. Post-Incident Activity (Lessons Learned)
+**Action:** Review the attack chain to prevent recurrence.
+*   **Vulnerability Management:** The infection vector was **Adobe Flash Player 19.0.0.185**, which is well out of date. Implement a strict patch management policy for all endpoints.
+*   **Network Segmentation:** Ensure the compromised host is in a DMZ or a restricted VLAN. If it was a general workstation, review why it had access to the internet without restrictions.
+*   **User Awareness:** The attack was a **drive-by download** via a compromised website (**www[.]homeimprovement[.]com**) and an exploit kit (**tyu[.]benme[.]com**). This indicates a failure in the perimeter defense or a lack of user training regarding suspicious browsing.
+*   **Framework Reference:** **OWASP Top 10 A09:2025 (Logging & Alerting Failures)** – The fact that this drive-by attack went undetected until the ransom page appeared suggests a lack of effective logging or alerting for suspicious outbound traffic (UDP port 6892) or anomalous browser behavior. **CIS Benchmark 9.2** suggests using DNS filtering to block known malicious domains like `tyu[.]benme[.]com`.
+
+### Summary of Severity
+*   **Severity:** **High** (Confirmed Ransomware Infection)
+*   **Justification:** Active C2 communication, potential data encryption, and use of a deprecated, unpatched software component (Flash Player) as a vector.
+
+### Next Steps for the Response Team
+1.  **Isolate Stewie-PC** immediately.
+2.  **Preserve evidence** (network capture, disk image).
+3.  **Rebuild the host** from a clean image.
+4.  **Patch Adobe Flash Player** (or remove the plugin entirely as it is deprecated) on all systems.
+5.  **Update DNS filtering** to block the identified malicious domains.
+6.  **Review backup integrity** to ensure no backups were taken after the infection time.
+
+*Note: This analysis is based on the provided incident report and standard cybersecurity frameworks. If you have additional logs or system configurations, please share them for a more granular assessment.*
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 2 verified, 2 to fix, 0 not in Fortis's data
+- ⚠️ MITRE ATT&CK T1071: the answer calls it "Exfiltration Over Non-Standard Port", but T1071 is **Application Layer Protocol** · [source](https://attack.mitre.org/techniques/T1071/)
+- ⚠️ MITRE ATT&CK T1566.001: the answer calls it "Phishing: Spearphishing Attachment", but T1566.001 is **Phishing (parent technique T1566)** · [source](https://attack.mitre.org/techniques/T1566/001/)
+- ✅ MITRE ATT&CK T1059.001: Command and Scripting Interpreter (parent technique T1059) (sub-technique not in Fortis's data; checked parent T1059) · [source](https://attack.mitre.org/techniques/T1059/001/)
+- ✅ OWASP Top 10 A09:2025: Logging & Alerting Failures · [source](https://owasp.org/Top10/2025/)
+
+**Suggested corrections (self-check):** Fortis re-checked the flagged references against its framework data and suggests:
+- Keep T1071, but its title is **Application Layer Protocol** ✅ · [source](https://attack.mitre.org/techniques/T1071/)
+- Instead of T1566.001, use **T1566: Phishing** ✅ · [source](https://attack.mitre.org/techniques/T1566/)

@@ -1,0 +1,65 @@
+Based on the provided incident report excerpts, here is the comprehensive list of Indicators of Compromise (IoCs) grouped by type, analyzed through the lens of the referenced frameworks.
+
+### **Indicator of Compromise (IoC) Inventory**
+
+The following indicators were extracted from the `cerber-incident-report.md` document. They are categorized by their technical nature and mapped to relevant NIST CSF and NIST 800-53 controls.
+
+#### **1. Network Indicators (Network Traffic & Beacons)**
+These indicators represent active communication patterns observed in the packet capture (Wireshark analysis).
+
+| Indicator | Type | Role / Description | Framework Mapping |
+| :--- | :--- | :--- | :--- |
+| **UDP Port 6892** | Network Pattern | Beacon traffic sent to sequential IP ranges (`90.2.1.0/27`, `90.3.1.0/27`, `91.239.24.0/23`). This is a hallmark of the Cerber ransomware C2 channel. | **NIST CSF DE.CM**: Assets are monitored for anomalies (beaconing). <br> **NIST 800-53 AU-6**: Audit records must capture this network anomaly. |
+| **Bitcoin Wallet Address** | Cryptographic Value | `17gd1msp5FnMcEMF1MitTNSsYs7w7AQyCt` | **NIST CSF DE.AE**: Analyze events to characterize the incident (financial exfiltration). |
+| **Tor Gateway Domain** | Domain/IP | `p27dokhpz2n7nvgr[.]1jw2lx[.]top` | **NIST CSF DE.CM**: Monitor for connections to known malicious infrastructure (Tor). |
+| **Exploit Kit Landing Page** | Domain/IP | `tyu[.]benme[.]com` | **NIST CSF DE.AE**: Characterize the delivery mechanism (RIG exploit kit). |
+| **Gate Script Path** | URL Path | `/engine/classes/js/dle_js.js` | **NIST CSF DE.CM**: Identify injected scripts on compromised sites. |
+| **Hosted Gate Domain** | Domain/IP | `retrotip[.]visionurbana[.]com[.]ve` | **NIST CSF DE.CM**: Monitor for compromised third-party sites. |
+| **Victim ID** | String/Path | `EE7E-AD39-7D8C-080C-18BF` | **NIST 800-53 AU-6**: Unique identifier for the victim within the attacker's infrastructure. |
+
+#### **2. Host-Based Indicators (File System & Process)**
+These indicators relate to artifacts found on the compromised workstation (`Stewie-PC`).
+
+| Indicator | Type | Role / Description | Framework Mapping |
+| :--- | :--- | :--- | :--- |
+| **Encoded Executables** | File Artifact | Two files of ~165 KB and one 500 KB payload delivered via Flash exploit. Notable for non-standard headers (`3d 7c 69 7e` instead of `MZ`). | **NIST CSF DE.CM**: Detect anomalies in file creation/download behavior. <br> **NIST 800-53 AU-6**: Audit records should flag unexpected file creation. |
+| **Hidden Iframe** | Network/Host Artifact | An injected iframe pointing to the exploit kit, created by the gate script. | **NIST CSF DE.AE**: Characterize the attack vector (drive-by download). |
+| **Outdated Software** | Configuration Artifact | Adobe Flash Player 19.0.0.185 (vulnerable version). | **NIST CSF PR.AC**: Remediation requires patching vulnerable software. |
+
+#### **3. Behavioral Indicators (User-Agent & Session)**
+These indicators reveal the source of the traffic and the automation of the attack.
+
+| Indicator | Type | Role / Description | Framework Mapping |
+| :--- | :--- | :--- | :--- |
+| **Malicious User-Agent** | Session Artifact | Requests (wallet lookup, payment site) sent with `MSIE 7.0` instead of the actual `IE11` string. | **NIST CSF DE.CM**: Monitor for behavioral anomalies (automated traffic). <br> **NIST 800-53 AU-6**: Audit logs must distinguish between user and malware traffic. |
+| **Ransom Portal Page** | Web Artifact | "Cerber Decryptor" page displayed in the browser. | **NIST CSF DE.AE**: Detect and characterize the ransomware event. |
+
+---
+
+### **Framework Analysis & Severity Rating**
+
+#### **1. NIST Cybersecurity Framework (CSF) 2.0**
+*   **Detection (DE):** The presence of the UDP beacon to sequential IPs and the specific User-Agent spoofing are clear **DE.CM** (Asset Monitoring) events. The beaconing pattern is a distinct anomaly requiring immediate detection.
+*   **Analyze (DE):** The analysis of the packet capture confirms the attack chain: Drive-by download -> Exploit Kit -> Payload Delivery -> C2 Beaconing -> Ransom Page. This satisfies **DE.AE** requirements to characterize the event.
+*   **Remediation Gap:** The report notes that file encryption was not observed, but the ransom page implies it. **DE.AE** requires confirming which files were encrypted to scope the impact.
+
+#### **2. NIST SP 800-53 Rev. 5**
+*   **Audit and Accountability (AU-6):** The report explicitly relies on audit records (packet capture) to identify "inappropriate or unusual activity" (the beacon and the drive-by download). **AU-6** mandates that these records be reviewed and analyzed to report findings. The current review has successfully identified the incident, but the frequency of such reviews must be increased given the severity.
+*   **Security Configuration (SC):** The use of an outdated Flash Player indicates a failure in maintaining a hardened baseline, though this is more of a vulnerability management issue than an audit finding per se.
+
+### **Severity Rating**
+
+*   **Rating:** **Critical**
+*   **Justification:**
+    1.  **Active Ransomware:** The host is currently displaying a ransom payment page ("Cerber Decryptor"), indicating the malware has successfully executed its primary payload (encryption or threat display).
+    2.  **C2 Communication:** Active beaconing to a C2 server (UDP port 6892) confirms the host is not isolated and is being used for further operations or command-and-control.
+    3.  **Financial Threat:** The report identifies a hard-coded Bitcoin wallet and a Tor gateway, posing an immediate financial threat to the organization.
+    4.  **Lack of Containment:** The incident report states the host is "compromised" and "escalated for response," implying containment measures (isolation) may not yet be fully effective or verified.
+
+### **Recommendations (Remediation)**
+
+1.  **Isolate the Host:** Immediately disconnect `Stewie-PC` (172.16.4.193) from the network to prevent lateral movement and further C2 communication.
+2.  **Verify Encryption Scope:** Run a file system scan on `Stewie-PC` and any attached shared drives to confirm which files were encrypted (as noted in the "Open questions" section of the report).
+3.  **Patch Vulnerabilities:** Update Adobe Flash Player to the latest version to prevent the specific exploit used in this drive-by download.
+4.  **Enhance Monitoring:** Configure network firewalls and IDS/IPS to block UDP traffic on port 6892 and block outbound connections to the identified C2 domains (`tyu.benme.com`, `p27dokhpz2n7nvgr.1jw2lx.top`).
+5.  **Audit Review:** Perform a deeper audit of the network logs (beyond the packet capture) to identify other hosts that may have visited `www.homeimprovement.com` or `retrotip.visionurbana.com` (per Open Question #3 in the report).

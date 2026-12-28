@@ -37,7 +37,8 @@ starts repeating a short pattern (`core/answer_health.py`, new; `engine/llama_en
 **Design decision:** I kept the 2048-token limit rather than raising it. A higher limit
 could run out of the model's 8,192-token context when big files are attached, so a
 clear warning seemed safer. Limits: only the streaming chat (used by the app) is
-covered, and repeated phrases longer than 20 characters aren't detected.
+covered, and repeated phrases longer than 20 characters aren't detected (fixed later,
+see section 10).
 
 | Test | Before | After |
 |---|---|---|
@@ -228,7 +229,255 @@ about 1 s to first word, 13 s in total (including the continuation and the repai
   still took 13 s; on a laptop CPU it would be much slower, hence the `SELF_CHECK` switch.
 - Only references the checker flags are repaired.
 
-## Test count so far
+## 6. Evaluation harness (Engineering: automated evaluation and benchmarking)
+
+**Problem:** until now every result came from one manual run, scored by hand. That's
+slow, and one run can't show whether a difference is real or just chance.
+
+**Change:** `evaluation/harness.py` (new) starts its own copy of Fortis with a temporary
+data folder, uploads each test file, asks the test question over the same streaming API
+the app uses, and scores the answer. The tests and their scoring rules are in
+`evaluation/tests.json`. It measures:
+- **coverage** (which expected findings the answer mentions)
+- whether the **worst issue comes first**
+- **citation accuracy**, using the reference checker
+- **OWASP precision/recall** (B1)
+- for my own dataset (section 8): **IOC precision/recall**, made-up indicators, and wrong
+  claims such as an unsupported ATT&CK technique, any CVE, or overclaiming
+- **time to first word** and **total time**
+
+`--runs 3` repeats every test, and `--compare` runs each test with all Stage 3 features
+off, then on, in the same run. Results are saved as `.md` and `.json` in
+`docs/evaluation/harness-results/`. `evaluation/export_answers.py` saves each answer as a
+text file for checking by hand. 8 new tests.
+
+**Is the harness valid?** I didn't trust its scores until I'd checked them against my own:
+- A4, scored by hand: 9.5 of 14 (68%); harness 79%. The difference was an MD5 rule that
+  matched quoted code. After fixing it the harness gave 71%, within half a point of mine.
+- I checked all 18 answers of the first full run by hand (`reference-checker-iteration.md`).
+  The keyword rules are **conservative**: they missed SQL injection when an answer didn't
+  name the functions, so A4 "on" was 83% by hand vs 76% by the harness, never the other
+  way round. A3 agreed exactly.
+- Checking by hand also found bugs in the harness and the checker. Those led to the
+  cycles in section 7.
+
+**First full run** (`run-20261224-0113`, 3 runs each):
+
+| Test | Off | On | Notes |
+|---|---|---|---|
+| A3 coverage | 63% | 70% | Ranges overlap: no clear change |
+| A4 coverage | 50%, cut off 3/3 | 76%, cut off 1/3 | Auto-continue reached more of the answer |
+| B1 OWASP precision / recall | 17% / 17% | 100% / 90% | The off figure was later re-scored to 0% / 0% (section 7) |
+| A4 total time | 13 s | 25 s | The cost of continuing and repairing |
+
+**Limits:** keyword rules can't judge reasoning (an answer can mention the right issue
+with muddled reasoning and still score), and 3 runs don't show the full spread (section 9).
+
+## 7. Test, fix, re-test: the checker and the self-check
+
+I used the harness answers to improve my own Stage 3 code, in two cycles
+(full detail in `reference-checker-iteration.md`).
+
+**Cycle 1 (24 Dec).** Checking 18 answers by hand showed that the checker:
+- flagged correct references when a sentence followed the ID ("A.8.8: The presence of…")
+- read "164.308(a)(2)(ii)" as the title "ii"
+- treated bare OWASP IDs ("A02") as 2025 even in answers using the 2021 list, which
+  wrongly counted them as **verified**
+
+The self-check model also picked the wrong 2025 ID for OWASP 2021 references (2 of 2).
+
+I fixed all of these; OWASP 2021→2025 now uses the official mapping instead of the model.
+`evaluation/rescore_answers.py` re-checks the **same saved answers** with the new checker,
+so only the checker change is measured:
+
+| Citation accuracy | Before | After |
+|---|---|---|
+| A3 on | 50% | 75% |
+| B1 off | 42% | 34% (credit for 2021 answers removed) |
+
+**Cycle 2 (26 Dec).** A new run checked the suggested corrections: **7 of 11 right (64%)**,
+vs 8 of 13 (62%) before. The fixed OWASP mapping was right 3 of 4 times (the miss was a
+bold-title parsing bug, now fixed). The model's own picks stayed at 4 of 7, because in all
+its wrong picks it chose the entry matching the answer's wrong **title**, not the finding.
+
+**Why I stopped here:** the remaining errors are about meaning (does this control fit this
+finding?), which a checker comparing IDs and titles can't judge by design. That's why
+corrections are shown as suggestions, not applied. 13 new tests across both cycles.
+
+## 8. Original dataset (from my CW1 Cerber analysis)
+
+**Why:** Table 9 asks for an original dataset, and the sample files only test "find the
+issues in this file". I wrote an incident report from my own CW1 analysis of a Cerber
+ransomware packet capture (`evaluation/dataset/cerber-incident-report.md`; no samples or
+packet data, IOCs defanged). Because the answers come from my marked work, I know what's
+right. Tests C1–C4 ask Fortis for:
+- **C1:** the ATT&CK techniques, with IDs
+- **C2:** every IOC
+- **C3:** whether the second payload and the exploit's success are confirmed (they aren't,
+  which makes it a hallucination test based on my CW1 feedback)
+- **C4:** the response steps
+
+The answer key and reasons are in `evaluation/dataset/README.md`.
+
+**It found bugs the sample files never could** (`dataset-results.md`):
+1. **"…evidence from the report" started a Word report export** instead of answering,
+   because the report detector fired on "give" + "report" anywhere in the message. Fixed in
+   `core/report_intent.py` and the UI.
+2. **T1189 Drive-by Compromise was missing** from Fortis's ATT&CK data, and the self-check
+   then "corrected" right T1189s into T1190 (3 times). I added T1189, made new data entries
+   reach existing installs (`vectorstore.py`), and let the self-check keep a correct ID
+   ("Keep T1189, but its title is Drive-by Compromise").
+3. **My harness counted NIST IDs like "DE.AE" as made-up domains** (.ae is a real country
+   domain). After the fix, C2 had **no made-up indicators in any run (100% precision)**.
+
+**Other results checked by hand:**
+- **C3:** no run invented a family for the second payload; **1 of 6 runs overclaimed**
+  ("definitely succeeded"). The keyword rules missed that, so I added an overclaim rule.
+- **Invented CVEs:** 4 of 12 C1/C2 answers named a CVE, although the report names none.
+  Nothing in Fortis checks CVEs; the harness now counts this as a wrong claim.
+
+11 new tests (6 for the dataset scoring and the report detector, 5 for the T1189 data gap).
+
+## 9. Document-based framework retrieval (RAG improvement 2)
+
+**Problem:** after adding T1189, the C1 re-run gave **exactly the same scores**. A small
+script (`docs/evaluation/retrieval-check-c1.py`) showed why: framework entries were chosen
+by searching with the **question alone**. For C1 that returned 4 ATT&CK **tactics** and no
+techniques, so the model never saw any technique and answered from memory. For A4 it
+returned T1203, A.8.8, T1053 and TA0002, which are exactly the references every A4 answer
+cited, even for SQL injection. So the uploaded file never influenced which framework
+entries the model saw.
+
+**I compared five strategies before changing anything** (seconds each, no model needed):
+
+| Strategy | C1: expected techniques given to the model | A4: relevant entries |
+|---|---|---|
+| Question only (old) | 0 of 6 | 0 of 4 |
+| Question + document text | 0 of 6 | 3 of 4 |
+| One search per document chunk | 1 of 6 | 4 of 5 |
+| Per chunk, techniques only | 2 of 6 | 3 of 4 |
+| **Per paragraph, techniques only** | **5 of 6** | **6 of 8** |
+
+**Change:** `core/document_retrieval.py` (new). When a question has document excerpts, each
+paragraph gets its own small framework search, ATT&CK tactics are skipped, and up to 8
+entries are kept. Small frameworks named in the question keep their full list (B1
+unchanged). If there are no usable paragraphs, it falls back to the old search. Switch:
+`DOC_FRAMEWORK_RETRIEVAL=0`; included in the harness's `--compare`. 7 new tests.
+
+**Result** (`run-20261226-2141`, all six file tests, 3 runs each):
+
+| Test | Off | On (new retrieval) | On before |
+|---|---|---|---|
+| **C1** ATT&CK techniques | 33, 0, 33% | **83, 83, 83%** | 33, 17, 33% |
+| **A4** code review | 50, 57, 50% | **93, 86, 93%** | 71, 71, 79% |
+| A3, C3, C4 | | No clear change | |
+| Time to first word | 0.2–0.37 s | 0.4–0.57 s | |
+
+Checked by hand: all three C1 answers name T1189, T1203, T1105, T1486 and T1071 with
+evidence, and none use T1190/T1566 (before: 4 of 6 runs did). T1027 is still never named,
+and one answer still invents a CVE.
+
+**Trade-offs:** about 0.2 s more before the first word, up to 8 framework entries in the
+prompt instead of 4, and some loosely related entries are included too.
+
+**Variation:** the "off" scores changed between runs although the off path didn't, because
+the order the tests run in changes the model's random choices. Off vs on within one run is
+fair, but small differences (A3, C4) aren't meaningful with 3 runs.
+
+## 10. Sentence-loop check
+
+**Problem:** two harness answers repeated the same *sentence* until the length limit
+("It is T1078.003 is not the right technique…"), and auto-continue carried one of them on.
+The health check (section 2) only caught short patterns.
+
+**Change:** `answer_health.find_repeated_sentence()` stops an answer when one sentence of
+30 or more characters appears 6 or more times in the last 3,000 characters. A stopped loop
+is never auto-continued. Tested on about 70 saved real answers: it flags exactly the two
+loops and nothing else. 5 new tests.
+
+## 11. CI: tests run automatically on every push (Engineering: CI/CD testing)
+
+**Problem:** the 348 tests only ran when I remembered to run them, on my own machines,
+where packages I'd installed for other reasons could hide a missing dependency.
+
+**Change:** a GitHub Actions workflow (`.github/workflows/tests.yml`) runs every test on
+each push and pull request, on a fresh Linux machine with Python 3.13 (the same version
+as my laptop and the lab PC). It installs `requirements-ci.txt`, which leaves out the
+model packages (llama-cpp-python, sentence-transformers/torch, pywebview). The tests
+never load a model, so the run takes about a minute instead of downloading several GB.
+
+**Before pushing, I tested it in a fresh environment.** Forcing the stub engine
+(`FORTIS_LLM_BACKEND=stub`) made 10 report tests fail with `409`, the same report gate as
+troubleshooting entry 4. `conftest.py` already sets up test mode, so the workflow doesn't
+set that variable, and a comment explains why. Without it, all 348 passed.
+
+**Security choices:** the workflow can only read the code (`permissions: contents: read`)
+and uses no secrets. It uses GitHub's official actions pinned to a major version; pinning
+to an exact commit would be stricter, but harder to keep up to date.
+
+**Result:** the first run on GitHub passed (348 tests, 1 min 6 s) (`43-ci-green-run.png`).
+Every commit now shows a ✅ or ❌.
+
+**Limits:** CI checks the code, not the model's answers. The harness (section 6) still
+needs the lab GPU, so it isn't part of CI.
+
+## 12. CVE enrichment and grounding (Security: CVE enrichment)
+
+**Problem:** in my dataset tests (section 8), 4 of 12 C1/C2 answers named a CVE, although
+the Cerber report names none. Nothing in Fortis checked CVEs. One answer gave
+CVE-2017-11882 as "the likely candidate" for the **Flash** exploit; it's a **Microsoft
+Office** flaw.
+
+**Options I considered:**
+- **Look CVEs up online (NVD API):** complete, but Fortis would send what the answer is
+  about to an outside service. That conflicts with keeping analysts' data on their machine.
+- **A local copy of the full NVD:** complete, but very large and needs regular updating.
+- **A local copy of CISA's Known Exploited Vulnerabilities (KEV) list:** small (1,867 CVEs,
+  about 460 KB), official, and focused on the CVEs that matter most in incident response.
+  It doesn't list every CVE, so "not in the list" doesn't prove an ID is made up. **Chosen.**
+
+**Change:**
+- `scripts/update_kev.py` (new) turns a KEV file downloaded by hand into Fortis's copy,
+  `core/cve/cisa_kev.json`, recording the catalog version used (2026.12.23).
+- The reference checker now finds CVE IDs and adds two checks:
+  1. **Enrichment:** if the CVE is in KEV, it shows the product and vulnerability name,
+     the date it was added to KEV, and whether it's known to be used in ransomware, with an
+     NVD link (`nvd.nist.gov` added to the trusted link sites). If the answer describes it
+     differently ("Adobe Flash Player vulnerability" for an Office CVE), it's flagged like a
+     wrong title.
+  2. **Grounding:** the chat passes the text the model was given (the question and the
+     document excerpts, not earlier answers). A CVE that isn't in that text is marked
+     "Not in your documents: it comes from the model's own knowledge, so check it".
+- CVEs are not sent to the self-check repair. Fortis's list can't offer the right CVE, and
+  a guessed CVE would be worse than a flagged one.
+- 10 new tests, using the real KEV copy and the CVEs from my answers.
+
+**Result** (all 24 dataset answers from `run-20261226-0127`, re-checked offline with
+`rescore_answers.py`, using the Cerber report as "the documents";
+`run-20261226-0127-answers-recheck-20261228-2243.md`):
+
+| | Result |
+|---|---|
+| CVEs the model invented (the report names none) | 7, in 5 of 24 answers (C1, C2 and C4) |
+| Marked "not in your documents" | **7 of 7** |
+| Wrongly marked as from the documents | 0 |
+| Found in KEV (enriched) | 1 (CVE-2017-11882, shown as **Microsoft Office**, so the Flash mismatch is visible) |
+| Not in KEV ("can't be checked here") | 6 |
+
+**Limits:**
+- KEV lists only known-exploited CVEs, so most CVEs can only be marked "can't be checked here".
+- The mismatch is flagged only when the answer *describes* the CVE. Here the answer said
+  "the likely candidate", so the reader has to notice "Microsoft Office" for themselves. I
+  decided against guessing the product from the surrounding sentence, because that's the
+  meaning problem from section 7 again.
+- The copy goes out of date until it's updated by hand. The version is recorded, so this
+  is visible.
+- Grounding was only tested where the answers' CVEs were *not* in the documents (my report
+  names none). The "in the documents" case is covered by unit tests only.
+
+## Test count
 
 239 original tests (after my setup fixes) + 10 framework routing + 10 answer health +
-23 reference checker + 14 security + 8 self-check = **304 passed**.
+23 reference checker + 14 security + 8 self-check + 8 harness + 13 checker cycles +
+6 dataset (harness scoring and report detector) + 5 data gap + 7 document retrieval +
+5 sentence loop + 10 CVE = **358 passed**.

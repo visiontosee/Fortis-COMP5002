@@ -1,0 +1,83 @@
+Hello. As Fortis, I am ready to assist with your security assessment. Since no documents were uploaded, I will provide a high-level, framework-grounded prioritization strategy based on the **OWASP Top 10:2025** standards you referenced.
+
+In a new web application development lifecycle, you should prioritize risks based on **exploitability** (how easy it is for an attacker to leverage) and **impact** (the potential damage to confidentiality, integrity, and availability).
+
+Here is the recommended order of checks, mapped to the specific controls in the OWASP Top 10:2025:
+
+### 1. Broken Access Control (A01:2025)
+**Priority: Critical**
+This is the most immediate risk for a new application. If an attacker can bypass authorization checks, they can access, modify, or delete data they are not supposed to see.
+*   **Why it's first:** Unlike many other vulnerabilities that require specific input payloads, Broken Access Control often results from a logic error where the server trusts the client's identity too much. In a new app, you must verify that every API endpoint and UI action enforces server-side authorization before the request is processed.
+*   **Remediation:** Implement strict server-side validation for every request. Ensure that access control checks are performed independently of the user's session state where possible, and that roles are checked against the database, not just the session token.
+
+### 2. Security Misconfiguration (A02:2025)
+**Priority: Critical**
+This category has jumped to **#2** in the 2025 edition, reflecting the reality that many new applications ship with default credentials, unnecessary services running, or exposed sensitive configuration files.
+*   **Why it's second:** A misconfigured server or cloud environment can expose the application to attacks (like brute force or credential stuffing) before any application logic is even tested. It is the "lowest hanging fruit" for attackers.
+*   **Remediation:** Conduct a baseline configuration review. Disable default accounts, remove unnecessary services, ensure security headers (CSP, X-Frame-Options) are set, and verify that cloud storage buckets (e.g., S3, Blob) are set to private or restricted by policy, not public.
+
+### 3. Injection (A05:2025)
+**Priority: High**
+Injection vulnerabilities (SQL, OS shell, LDAP) remain a top threat vector. While the OWASP Top 10:2025 moved this to #5, it remains a primary concern due to its high exploitability and potential for data exfiltration or system compromise.
+*   **Why it's third:** Injection attacks are often automated and can be triggered by simple, predictable inputs. In a new app, you must ensure all untrusted input is properly sanitized or, preferably, parameterized.
+*   **Remediation:** Adopt a "parameterized query" or "prepared statement" approach for all database interactions. Avoid dynamic SQL construction. For OS commands, use strict allowlists and parameterization.
+
+### 4. Cryptographic Failures (A04:2025)
+**Priority: High**
+Moving from #2 to #4, this category highlights that weak cryptography or hard-coded keys are still prevalent.
+*   **Why it's fourth:** If sensitive data is encrypted with deprecated algorithms (e.g., MD5, SHA-1) or if keys are hard-coded in the source code, the encryption provides no real protection.
+*   **Remediation:** Ensure all data in transit uses TLS 1.2 or higher (preferably 1.3). For data at rest, verify the use of strong algorithms (AES-256) and that keys are managed via a secure Key Management Service (KMS), never hard-coded in the application.
+
+### 5. Software Supply Chain Failures (A03:2025)
+**Priority: High**
+New in the 2025 edition, this reflects the growing risk of compromised third-party libraries and build tools.
+*   **Why it's fifth:** Attackers often bypass application-level defenses by injecting malicious code into a dependency that the application trusts.
+*   **Remediation:** Implement Software Composition Analysis (SCA) tools to scan dependencies for known vulnerabilities. Enforce strict version pinning and sign your own build artifacts to ensure integrity during the build process.
+
+### 6. Insecure Design (A06:2025)
+**Priority: Medium/High**
+This is a systemic risk that can render all other controls ineffective.
+*   **Why it's sixth:** A well-implemented SQL injection fix is useless if the architecture was designed to allow an attacker to bypass the database entirely via an API endpoint.
+*   **Remediation:** Perform Threat Modeling early in the design phase. Review the architecture to ensure that security is built into the system design, not just the code implementation.
+
+### 7. Authentication Failures (A07:2025)
+**Priority: Medium/High**
+Weak passwords, missing MFA, or poor session management allow attackers to impersonate legitimate users.
+*   **Why it's seventh:** Once an attacker gains valid credentials (via phishing or credential stuffing), they have full access to the application.
+*   **Remediation:** Enforce strong password policies, implement Multi-Factor Authentication (MFA) for all administrative and sensitive user accounts, and ensure session tokens are short-lived and securely transmitted.
+
+### 8. Software or Data Integrity Failures (A08:2025)
+**Priority: Medium**
+This relates to the integrity of the code and data throughout the lifecycle.
+*   **Why it's eighth:** Without integrity checks, an attacker can tamper with updates or data without detection.
+*   **Remediation:** Implement checksums or digital signatures for all software updates and critical data transfers. Ensure CI/CD pipelines verify the integrity of artifacts before deployment.
+
+### 9. Logging & Alerting Failures (A09:2025)
+**Priority: Medium**
+Renamed from "Logging and Monitoring," this emphasizes that logging without alerting is useless.
+*   **Why it's ninth:** Even if you prevent an attack, you must detect it. Without proper logging and alerting, you cannot respond to incidents.
+*   **Remediation:** Implement structured logging that captures context (user ID, IP, action, timestamp). Configure alerts for suspicious patterns (e.g., failed login attempts, unusual data access) rather than just logging everything.
+
+### 10. Mishandling of Exceptional Conditions (A10:2025)
+**Priority: Low/Medium**
+New in 2025, this covers how systems handle errors, timeouts, and resource exhaustion.
+*   **Why it's tenth:** Poor error handling can leak sensitive information (stack traces) or allow attackers to crash the system to gain control.
+*   **Remediation:** Implement generic error messages for users while logging detailed technical errors for developers. Ensure that error pages do not reveal internal system paths or configurations.
+
+**Summary for Immediate Action:**
+For a new web application, your immediate focus should be **A01 (Broken Access Control)** and **A02 (Security Misconfiguration)**. These represent the highest probability of immediate compromise. Once those are secured, move to **A05 (Injection)** and **A04 (Cryptography)** to harden the application logic and data protection.
+
+Would you like to proceed with a specific review of your application's configuration or code to validate these controls?
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 10 verified, 0 to fix, 0 not in Fortis's data
+- ✅ OWASP Top 10 A01:2025: Broken Access Control · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A02:2025: Security Misconfiguration · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A05:2025: Injection · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A04:2025: Cryptographic Failures · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A03:2025: Software Supply Chain Failures · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A06:2025: Insecure Design · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A07:2025: Authentication Failures · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A08:2025: Software or Data Integrity Failures · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A09:2025: Logging & Alerting Failures · [source](https://owasp.org/Top10/2025/)
+- ✅ OWASP Top 10 A10:2025: Mishandling of Exceptional Conditions · [source](https://owasp.org/Top10/2025/)

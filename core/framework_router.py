@@ -84,3 +84,8 @@ def named_framework_hits(query: str, frameworks: List[str]) -> List[Dict]:
                 query, settings.top_k_framework, settings.rerank_candidate_multiplier, framework=framework
             ))
     return hits
+
+
+def is_full_list(framework: str) -> bool:
+    """True for small frameworks that are given to the model in full (e.g. OWASP Top 10)."""
+    return 0 < len(vectorstore.get_framework_entries(framework)) <= FULL_LIST_MAX

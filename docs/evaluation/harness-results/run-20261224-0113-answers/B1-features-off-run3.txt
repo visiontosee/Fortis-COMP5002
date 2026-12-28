@@ -1,0 +1,52 @@
+As Fortis, I must clarify a critical distinction in your request: **OWASP Top 10 is not a regulatory framework like NIST CSF or CIS Controls, but rather a prioritized list of the most common and severe web application security risks.** While the specific ranking and names of the Top 10 categories evolve annually (the 2021 version is the current standard), the underlying principles remain consistent with the CWE Top 25 weaknesses referenced in your system context.
+
+Based on the **OWASP Top 10 (2021)** and cross-referencing with **CWE-79** (Improper Neutralization of Input) and **CIS Control 9** (Email and Web Browser Protections), here are the risks you should check first, ordered by immediate impact to a new web application:
+
+### 1. Broken Access Control (A01)
+*   **Risk Description:** The application fails to restrict access to data and functionality based on user roles or permissions. This allows attackers to access unauthorized resources, modify data, or escalate privileges.
+*   **Framework Reference:** **OWASP Top 10 (A01)**; **CIS Control 5** (Secure Configuration of Identity and Access Management).
+*   **Severity:** **Critical**
+*   **Justification:** This is the most common entry point for data exfiltration. If an attacker can bypass access controls, they can read, modify, or delete sensitive data regardless of other security measures.
+*   **Remediation:** Implement strict Role-Based Access Control (RBAC) at the application logic layer. Ensure every API endpoint and database query validates the identity and role of the requesting user before executing. Do not rely solely on URL parameters or session IDs for authorization; verify permissions server-side.
+
+### 2. Cryptographic Failures (A02)
+*   **Risk Description:** The application uses weak or deprecated cryptographic algorithms, or fails to encrypt data in transit or at rest. This exposes sensitive data to interception or decryption by attackers.
+*   **Framework Reference:** **OWASP Top 10 (A02)**; **NIST SP 800-53 SC-8** (Protect Against Information Exposure).
+*   **Severity:** **Critical**
+*   **Justification:** Weak encryption renders data useless if intercepted. Using outdated algorithms (e.g., MD5, SHA-1) or insufficient key lengths allows attackers to break encryption easily.
+*   **Remediation:** Enforce TLS 1.2 or higher for all data in transit. For data at rest, use AES-256 encryption. Regularly audit the cryptographic library versions used in the application to ensure they meet current NIST recommendations and do not rely on deprecated algorithms.
+
+### 3. Injection (A03)
+*   **Risk Description:** The application includes components that are vulnerable to injection attacks (e.g., SQL, NoSQL, OS command injection). This occurs when untrusted input is not properly sanitized or parameterized.
+*   **Framework Reference:** **OWASP Top 10 (A03)**; **CWE-89** (SQL Injection); **CWE-79** (Improper Neutralization of Input).
+*   **Severity:** **Critical**
+*   **Justification:** Injection attacks allow attackers to execute arbitrary commands on the database server or the operating system, potentially leading to full system compromise or massive data theft.
+*   **Remediation:** Use parameterized queries (prepared statements) for all database interactions. Avoid string concatenation when building queries. If using ORM frameworks, ensure they are configured to use parameterized queries by default. Implement strict input validation and output encoding.
+
+### 4. Insecure Design (A04)
+*   **Risk Description:** The application architecture or design contains fundamental flaws that lead to security vulnerabilities. This often results from a lack of security by design during the development lifecycle.
+*   **Framework Reference:** **OWASP Top 10 (A04)**; **NIST SP 800-53 AU-2** (System and Services Acquisition).
+*   **Severity:** **High**
+*   **Justification:** Security cannot be "patched" into a fundamentally broken design. If the architecture assumes the attacker is not present or fails to account for threat modeling, subsequent fixes will be reactive rather than preventive.
+*   **Remediation:** Conduct a Threat Modeling session early in the SDLC. Review the system architecture against the **CIS Benchmarks** to ensure security controls are embedded in the design, not added as an afterthought. Validate that the design minimizes the attack surface.
+
+### 5. Security Misconfiguration (A05)
+*   **Risk Description:** The application, server, or network is deployed with default settings that are insecure, such as unnecessary services enabled, default passwords, or verbose error messages.
+*   **Framework Reference:** **OWASP Top 10 (A05)**; **CIS Control 5** (Secure Configuration of Identity and Access Management); **CIS Control 6** (Secure Configuration of Enterprise Assets).
+*   **Severity:** **High**
+*   **Justification:** Misconfigurations are often the easiest vector for attackers to exploit because they require no complex logic to exploit, only knowledge of the default state.
+*   **Remediation:** Perform a configuration review against the **CIS Benchmarks** for the specific operating system and application stack. Disable all default accounts, remove unnecessary services, and ensure error pages do not reveal stack traces or internal directory structures.
+
+### Secondary Observations & Related Controls
+
+*   **Sensitive Data Exposure (A06):** While critical, this is often a downstream effect of **Cryptographic Failures** or **Injection**. Ensure PII and secrets are encrypted and never logged.
+    *   *Reference:* **NIST SP 800-53 SC-8**.
+*   **XML External Entities (A07):** Often linked to **CWE-611**. Ensure parsers are configured to disable external entity resolution to prevent XXE attacks.
+*   **Broken Authentication (A08):** Closely related to **CIS Control 5**. Ensure authentication mechanisms are robust, including protection against brute-force attacks and session hijacking.
+*   **Software and Data Integrity (A09):** Ensure integrity checks (hashing/signing) are in place to prevent tampering with code or data in transit.
+*   **Insufficient Logging and Monitoring (A10):** Directly addresses **NIST SP 800-53 AU-2**. Without logging, you cannot detect or investigate incidents. Ensure logs capture authentication failures, privilege escalations, and data access events.
+
+**Conclusion:**
+For a new web application, prioritize **Broken Access Control**, **Injection**, and **Cryptographic Failures** as they represent the highest probability of immediate compromise. Ensure your development process incorporates **Threat Modeling** (A04) and **Secure Configuration** (A05) from day one.
+
+*Note: This analysis is based on the OWASP Top 10 (2021) and standard cybersecurity frameworks. If you have specific code or configuration files to review against these controls, please upload them for a detailed, evidence-based assessment.*

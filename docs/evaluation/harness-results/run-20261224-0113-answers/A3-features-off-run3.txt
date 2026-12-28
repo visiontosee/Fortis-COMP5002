@@ -1,0 +1,76 @@
+### Security Assessment: IAM Policy Configuration Review
+
+**Consultant:** Fortis
+**Subject:** Critical Security Findings in `iam-policy.json`
+**Scope:** Identity and Access Management (IAM) Hardening, Least Privilege, and Audit Integrity.
+
+#### 1. Critical Finding: Wildcard Principal Grants Global Root-Level Access
+**Issue:** The policy statement `Sid: "FullAdminAccess"` grants `Action: "*"` to `Principal: "*"`.
+*   **Impact:** This allows **any** AWS entity (user, role, service, or external account) to perform any action on any resource. This effectively bypasses all identity verification and grants immediate administrative control over the entire AWS account.
+*   **Framework Reference:** **ISO 27001 A.5.4** (Management requires all employees and contractors to apply information security in line with the organization's established policy). This violates the principle of least privilege and fails to enforce strict access control policies.
+*   **Severity:** **Critical**
+*   **Justification:** This is a "zero trust" violation. If an attacker compromises a single low-privilege user or service, they gain full root access. It also violates **HIPAA 164.308(a)(1)** regarding the requirement for accurate risk analysis and information system activity review, as this configuration creates an unmanageable risk surface for PHI protection.
+
+#### 2. Critical Finding: Denial of MFA Enforcement
+**Issue:** The policy statement `Sid: "DenyMFASetup"` explicitly **Denies** the ability to create, enable, or resync MFA devices (`iam:CreateVirtualMFADevice`, etc.) for `Principal: "*"`.
+*   **Impact:** This creates a single point of failure. If an attacker obtains a user's credentials (via phishing, credential stuffing, or malware), they can log in and immediately disable MFA, rendering all subsequent security controls (like IAM roles, SSO, or hardware tokens) useless.
+*   **Framework Reference:** **ISO 27001 A.5.4** and general **NIST CSF IA-5 (Identity Management)** requirements for strong authentication.
+*   **Severity:** **Critical**
+*   **Justification:** Disabling MFA is the most common vector for account takeover. This policy actively prevents the organization from enforcing Multi-Factor Authentication (MFA), which is a baseline requirement for protecting ePHI under **HIPAA** and for securing critical infrastructure under **ISO 27001**.
+
+#### 3. High Finding: Overly Permissive S3 and EC2/RDS Access
+**Issue:**
+*   `Sid: "AllowAllS3Buckets"` grants `s3:*` on `Resource: "*"` to `Principal: "arn:aws:iam::*:root"`.
+*   `Sid: "AllowEC2FullAccess"` and `Sid: "AllowRDSFullAccess"` grant `ec2:*` and `rds:*` to `Principal: "*"`.
+*   **Impact:**
+    *   The S3 policy allows any root account (even a compromised one) to read, write, and delete *all* buckets.
+    *   The EC2/RDS policies allow any user to launch instances, modify configurations, and access databases without specific resource constraints.
+*   **Framework Reference:** **ISO 27001 A.8.1** (Information stored on and processed by user endpoint devices is protected) and **NIST CSF PR.AC (Protect - Access Control)**.
+*   **Severity:** **High**
+*   **Justification:** This violates the principle of least privilege. Granting `ec2:*` and `rds:*` to `*` means any user can spin up a new instance and potentially exfiltrate data or pivot to other systems. It also exposes data at rest (S3) and in transit (RDS) to unauthorized access.
+
+#### 4. High Finding: Log Tampering Capability
+**Issue:** The policy statement `Sid: "AllowCloudTrailWrite"` grants `cloudtrail:StopLogging` and `cloudtrail:DeleteTrail` to `Principal: "*"`.
+*   **Impact:** An attacker with this policy can immediately disable audit logging or delete the trail. This destroys the forensic evidence trail required to detect, contain, and correct security violations.
+*   **Framework Reference:** **HIPAA 164.308(a)(1)** (Requirement for information system activity review) and **NIST CSF DE.CM (Detect - Monitoring and Detection)**.
+*   **Severity:** **High**
+*   **Justification:** Without the ability to stop logging, the organization cannot verify if a breach occurred. This directly contradicts the HIPAA requirement to maintain accurate records of system activity for risk management and incident response.
+
+#### 5. Medium Finding: Unrestricted Lambda Invocation
+**Issue:** `Sid: "AllowLambdaInvoke"` grants `lambda:InvokeFunction` to `Principal: "*"`.
+*   **Impact:** Any user can invoke any Lambda function. If a Lambda function contains sensitive logic or accesses private resources, it can be triggered by an unauthorized actor.
+*   **Framework Reference:** **ISO 27001 A.5.4** (Application of security policy).
+*   **Severity:** **Medium**
+*   **Justification:** While less catastrophic than root access, this allows lateral movement. An attacker could invoke a function to read secrets or trigger destructive actions if the function logic is not hardened.
+
+---
+
+### Remediation Plan
+
+To align with **ISO 27001**, **NIST CSF**, and **HIPAA** requirements, the following remediation steps are required:
+
+1.  **Remove the Wildcard Admin Policy:**
+    *   **Action:** Delete or overwrite the `Sid: "FullAdminAccess"` statement.
+    *   **Remediation:** Implement a Role-Based Access Control (RBAC) model. Create specific roles (e.g., `AdminRole`, `DevRole`, `AuditorRole`) with granular permissions (`Action: "s3:GetObject"`, `Action: "ec2:DescribeInstances"`, etc.) and assign them to specific principals (`arn:aws:iam::ACCOUNT-ID:root` or specific users), never `*`.
+
+2.  **Enforce MFA Mandatory Access:**
+    *   **Action:** Remove or overwrite the `Sid: "DenyMFASetup"` statement.
+    *   **Remediation:** Implement an IAM Access Key rotation policy and enforce MFA for all privileged users. If MFA is required for admin access, ensure the policy explicitly *allows* MFA setup (`iam:CreateVirtualMFADevice`) for administrators but denies it for non-admins.
+
+3.  **Apply Least Privilege for S3 and Compute:**
+    *   **Action:** Modify `AllowAllS3Buckets`, `AllowEC2FullAccess`, and `AllowRDSFullAccess`.
+    *   **Remediation:**
+        *   Replace `Resource: "*"` with specific ARNs (e.g., `arn:aws:s3:::my-bucket-name/*`).
+        *   Replace `Action: "*"` with specific actions (e.g., `s3:PutObject`, `s3:GetObject`).
+        *   Ensure `Principal` is restricted to specific users or roles, not `*`.
+
+4.  **Secure CloudTrail Logging:**
+    *   **Action:** Remove `cloudtrail:StopLogging` and `cloudtrail:DeleteTrail` from the `Principal: "*"` policy.
+    *   **Remediation:** Grant `cloudtrail:CreateTrail` and `cloudtrail:PutEventSelector` only to dedicated administrators. Ensure the CloudTrail service role has the necessary permissions to log events, and consider using a dedicated "Audit Trail" role that cannot be modified by standard users.
+
+5.  **Restrict Lambda Invocation:**
+    *   **Action:** Modify `AllowLambdaInvoke`.
+    *   **Remediation:** Specify the exact Lambda function ARNs (`arn:aws:lambda:REGION:ACCOUNT-ID:function:function-name`) and restrict the Principal to the specific service or user that needs to invoke it.
+
+**Next Steps:**
+Please provide the corrected `iam-policy.json` file or a list of the specific roles and permissions you intend to implement so I can review the remediation for completeness and ensure no new vulnerabilities are introduced.
