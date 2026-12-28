@@ -1,0 +1,36 @@
+# Runs all of Fortis's automated tests on every push and pull request.
+# Stage 3 (CI/CD testing, Table 9). The tests never load an AI model, so this
+# installs requirements-ci.txt (no llama-cpp-python / torch) and takes a few minutes.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+# Least privilege: the job only needs to read the code.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13 (same as my laptop and the lab PC)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+
+      - name: Install test packages
+        run: pip install -r requirements-ci.txt
+
+      # Don't set FORTIS_LLM_BACKEND here: conftest.py already sets up offline test
+      # mode, and forcing the stub engine turns on the report gate (409), the same
+      # problem as troubleshooting entry 4.
+      - name: Run the tests
+        run: python -m pytest desktop/tests -q
