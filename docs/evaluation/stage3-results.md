@@ -421,9 +421,63 @@ Every commit now shows a ✅ or ❌.
 **Limits:** CI checks the code, not the model's answers. The harness (section 6) still
 needs the lab GPU, so it isn't part of CI.
 
+## 12. CVE enrichment and grounding (Security: CVE enrichment)
+
+**Problem:** in my dataset tests (section 8), 4 of 12 C1/C2 answers named a CVE, although
+the Cerber report names none. Nothing in Fortis checked CVEs. One answer gave
+CVE-2017-11882 as "the likely candidate" for the **Flash** exploit; it's a **Microsoft
+Office** flaw.
+
+**Options I considered:**
+- **Look CVEs up online (NVD API):** complete, but Fortis would send what the answer is
+  about to an outside service. That conflicts with keeping analysts' data on their machine.
+- **A local copy of the full NVD:** complete, but very large and needs regular updating.
+- **A local copy of CISA's Known Exploited Vulnerabilities (KEV) list:** small (1,867 CVEs,
+  about 460 KB), official, and focused on the CVEs that matter most in incident response.
+  It doesn't list every CVE, so "not in the list" doesn't prove an ID is made up. **Chosen.**
+
+**Change:**
+- `scripts/update_kev.py` (new) turns a KEV file downloaded by hand into Fortis's copy,
+  `core/cve/cisa_kev.json`, recording the catalog version used (2026.12.23).
+- The reference checker now finds CVE IDs and adds two checks:
+  1. **Enrichment:** if the CVE is in KEV, it shows the product and vulnerability name,
+     the date it was added to KEV, and whether it's known to be used in ransomware, with an
+     NVD link (`nvd.nist.gov` added to the trusted link sites). If the answer describes it
+     differently ("Adobe Flash Player vulnerability" for an Office CVE), it's flagged like a
+     wrong title.
+  2. **Grounding:** the chat passes the text the model was given (the question and the
+     document excerpts, not earlier answers). A CVE that isn't in that text is marked
+     "Not in your documents: it comes from the model's own knowledge, so check it".
+- CVEs are not sent to the self-check repair. Fortis's list can't offer the right CVE, and
+  a guessed CVE would be worse than a flagged one.
+- 10 new tests, using the real KEV copy and the CVEs from my answers.
+
+**Result** (all 24 dataset answers from `run-20261226-0127`, re-checked offline with
+`rescore_answers.py`, using the Cerber report as "the documents";
+`run-20261226-0127-answers-recheck-20261228-2243.md`):
+
+| | Result |
+|---|---|
+| CVEs the model invented (the report names none) | 7, in 5 of 24 answers (C1, C2 and C4) |
+| Marked "not in your documents" | **7 of 7** |
+| Wrongly marked as from the documents | 0 |
+| Found in KEV (enriched) | 1 (CVE-2017-11882, shown as **Microsoft Office**, so the Flash mismatch is visible) |
+| Not in KEV ("can't be checked here") | 6 |
+
+**Limits:**
+- KEV lists only known-exploited CVEs, so most CVEs can only be marked "can't be checked here".
+- The mismatch is flagged only when the answer *describes* the CVE. Here the answer said
+  "the likely candidate", so the reader has to notice "Microsoft Office" for themselves. I
+  decided against guessing the product from the surrounding sentence, because that's the
+  meaning problem from section 7 again.
+- The copy goes out of date until it's updated by hand. The version is recorded, so this
+  is visible.
+- Grounding was only tested where the answers' CVEs were *not* in the documents (my report
+  names none). The "in the documents" case is covered by unit tests only.
+
 ## Test count
 
 239 original tests (after my setup fixes) + 10 framework routing + 10 answer health +
 23 reference checker + 14 security + 8 self-check + 8 harness + 13 checker cycles +
 6 dataset (harness scoring and report detector) + 5 data gap + 7 document retrieval +
-5 sentence loop = **348 passed**.
+5 sentence loop + 10 CVE = **358 passed**.
