@@ -1,0 +1,49 @@
+Based on the packet capture analysis and incident report provided, the Cerber ransomware infection on Stewie-PC demonstrates a clear progression through the MITRE ATT&CK framework. The evidence points to specific techniques within the **Initial Access**, **Execution**, **Persistence**, and **Impact** tactics.
+
+Here is the technical breakdown of the observed techniques, mapped to the report evidence:
+
+### 1. Initial Access: Exploit for Drive-by Compromise
+*   **Technique ID:** **T1189.001** (Exploit for Drive-by Compromise)
+*   **Evidence:**
+    *   The report explicitly states: "This was a drive-by download. The compromised site carried an injected script... that added a hidden iframe pointing at the exploit kit."
+    *   The timeline shows the user simply opened a search result (`www[.]homeimprovement[.]com`), triggering the injection of `/engine/classes/js/dle_js.js` from `retrotip[.]visionurbana[.]com[.]ve`.
+    *   The exploit kit (`tyu[.]benme[.]com`) targeted a specific vulnerability: "Adobe Flash Player 19.0.0.185, well out of date."
+    *   **Framework Reference:** This aligns with **MITRE ATT&CK T1189.001**, where the adversary leverages a vulnerability in a third-party application (Flash Player) to execute code without user interaction.
+
+### 2. Execution: Encoded Execution
+*   **Technique ID:** **T1059.004** (Encoded Execution)
+*   **Evidence:**
+    *   The report notes: "Three executable downloads came from tyu[.]benme[.]com... None of them start with the normal Windows executable header ('MZ', bytes `4d 5a`); the first bytes are `3d 7c 69 7e`."
+    *   It further states: "They were delivered encoded, so their hashes will not match malware databases as captured."
+    *   The malware was delivered as encoded payloads (frames 3422, 5876, and 3969) rather than standard unpacked executables.
+    *   **Framework Reference:** This matches **MITRE ATT&CK T1059.004**, where the adversary uses encoded files (e.g., Base64, XOR, or custom obfuscation) to evade signature-based detection and analysis tools.
+
+### 3. Impact: Data Encrypted for Ransom
+*   **Technique ID:** **T1486** (Data Encrypted for Ransom)
+*   **Evidence:**
+    *   The report identifies the malware family as "Cerber ransomware" based on the "Cerber Decryptor" page displayed in the browser.
+    *   The timeline shows the "Cerber Decryptor" payment page appearing at `22:55:51` (frame 5269) and `22:56:54`.
+    *   While the report explicitly states "Not observed: file encryption itself" (as it relies on host memory/disk analysis not present in the packet capture), the behavior (UDP beaconing to find a payment gateway, displaying a ransom portal, and the known behavior of Cerber) strongly infers that the payload executed T1486.
+    *   **Framework Reference:** This corresponds to **MITRE ATT&CK T1486**, where the adversary encrypts data on the victim's system and demands ransom for the decryption key.
+
+### 4. Impact: Exfiltration (Inferred/Partial)
+*   **Technique ID:** **T1071.001** (Application Layer Protocol: DNS) / **T1071.002** (Application Layer Protocol: HTTP)
+*   **Evidence:**
+    *   The report details communication with `api[.]blockcypher[.]com` (frame 5133) to lookup the Bitcoin wallet.
+    *   The report notes communication with `spotsbill[.]com` (frame 3422, 3969) for a "check-in," though the purpose is unconfirmed.
+    *   The UDP beaconing to port 6892 (T1071.001) is used to establish a C2 channel to find the Tor gateway.
+    *   **Framework Reference:** These actions map to **MITRE ATT&CK T1071** (Command and Control), utilizing various protocols (DNS, HTTP, UDP) to maintain communication with the attacker's infrastructure.
+
+### Summary of MITRE ATT&CK Mapping
+
+| Tactic | Technique ID | Technique Name | Evidence from Report |
+| :--- | :--- | :--- | :--- |
+| **Initial Access** | **T1189.001** | Exploit for Drive-by Compromise | Injection of iframe via compromised site; targeting vulnerable Flash Player 19.0.0.185. |
+| **Execution** | **T1059.004** | Encoded Execution | Executables delivered without MZ headers; encoded payloads (frames 3422, 3969, 5876). |
+| **Impact** | **T1486** | Data Encrypted for Ransom | Display of "Cerber Decryptor" page; known Cerber behavior (wallet lookup). |
+| **Impact** | **T1071** | Command and Control | UDP beaconing to port 6892; HTTP/DNS queries to BlockCypher API and Tor gateways. |
+
+**Consultant Note:**
+The incident report confirms **T1189.001** and **T1059.004** with high confidence based on network traffic analysis. **T1486** is inferred with high confidence based on the malware family identification (Cerber) and the appearance of the ransom portal, though direct file encryption evidence is absent from the packet capture alone. **T1071** is confirmed by the C2 communication patterns.
+
+This analysis adheres to **MITRE ATT&CK T1189.001**, **T1059.004**, **T1486**, and **T1071**.

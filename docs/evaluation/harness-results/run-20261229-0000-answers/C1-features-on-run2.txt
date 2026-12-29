@@ -1,0 +1,51 @@
+Based on the provided incident report excerpts, the Cerber ransomware infection on "Stewie-PC" demonstrates a clear, multi-stage attack chain. Below is the mapping of observed behaviors to specific MITRE ATT&CK techniques, supported by evidence from the document.
+
+### 1. Initial Access: Drive-by Compromise
+**Technique:** **T1189** (Drive-by Compromise)
+*   **Evidence:** The report explicitly states in Section 4 ("Delivery"): "This was a drive-by download... No user action was needed beyond normal browsing."
+*   **Mechanism:** The user visited `www[.]homeimprovement[.]com` via Bing. A malicious script (`dle_js.js`) injected a hidden iframe pointing to an exploit kit (`tyu[.]benme[.]com`). The exploit targeted a known vulnerability in Adobe Flash Player 19.0.0.185 (identified as "well out of date" in Section 2).
+*   **ATT&CK Context:** Adversaries gain access by exploiting a vulnerability in a client application (Flash Player) triggered by visiting a compromised website, without requiring the victim to click a malicious link.
+
+### 2. Execution: Exploitation for Client Execution
+**Technique:** **T1203** (Exploitation for Client Execution)
+*   **Evidence:** Section 4 notes: "The kit targeted an out-of-date Flash Player... delivered encoded executables within 29 seconds of the page loading."
+*   **Mechanism:** The exploit kit leveraged the unpatched Flash Player vulnerability to execute code locally on the host. This execution resulted in the download of encoded payloads (two 165 kB files and one 500 kB file) which were not standard Windows executables (lacking the "MZ" header).
+*   **ATT&CK Context:** The adversary exploits a software vulnerability to execute code on the target system, bypassing the need for a separate initial access vector like phishing or credential theft.
+
+### 3. Command and Control: Application Layer Protocol & Beaconing
+**Technique:** **T1071** (Application Layer Protocol)
+*   **Evidence:** Section 5 ("Observed in the traffic") lists: "the UDP beacon" and "UDP port 6892 to 90.2.1[.]0/27...".
+*   **Mechanism:** The malware established communication using UDP (a connectionless application layer protocol) to send beacons to hundreds of sequential IP addresses. This allows the malware to report back to the C2 server and receive instructions (e.g., the lookup of the Bitcoin wallet) while potentially blending in with legitimate network traffic or evading firewalls that filter only TCP.
+*   **ATT&CK Context:** The adversary uses application layer protocols (here, UDP) to establish a channel for communication, often to avoid detection by security tools that monitor specific TCP ports or protocols.
+
+### 4. Impact: Data Encrypted for Impact
+**Technique:** **T1486** (Data Encrypted for Impact)
+*   **Evidence:** Section 5 ("Inferred, not observed") states: "The ransom page strongly suggests it [encryption], but which files were encrypted must be confirmed on the host." Section 1 confirms the browser displayed a "Cerber Decryptor" payment page demanding Bitcoin.
+*   **Mechanism:** The execution of the malware payload led to the deployment of the Cerber ransomware engine. While the actual file encryption process was not captured in the packet trace (as it occurs locally on the disk), the behavior (ransom note generation, C2 communication regarding payment) confirms the intent and initiation of this technique.
+*   **ATT&CK Context:** The adversary encrypts data on the target system to deny access to the victim, demanding ransom for decryption keys.
+
+### 5. Persistence/Collection: Ingress Tool Transfer (Hypothesized)
+**Technique:** **T1105** (Ingress Tool Transfer)
+*   **Evidence:** Section 5 ("Observed in the traffic") lists: "the executable downloads" and "the 500 kB payload, and the purpose of the spotsbill[.]com check-in. Both are unconfirmed."
+*   **Mechanism:** The delivery of the encoded executables (165 kB and 500 kB files) represents the transfer of the malicious tool (the ransomware dropper or the ransomware itself) from the external adversary-controlled system (`tyu[.]benme[.]com`) into the compromised environment.
+*   **ATT&CK Context:** While the primary goal was execution, the transfer of the payload from the C2 server to the host fits the definition of transferring tools into a compromised environment.
+
+### Summary of ATT&CK Mapping
+
+| Technique ID | Technique Name | Evidence Source | Severity Assessment |
+| :--- | :--- | :--- | :--- |
+| **T1189** | Drive-by Compromise | "No user action was needed beyond normal browsing... targeted an out-of-date Flash Player" (Section 4) | **Critical** |
+| **T1203** | Exploitation for Client Execution | "Flash exploit delivered... delivered encoded executables" (Section 4) | **Critical** |
+| **T1071** | Application Layer Protocol | "UDP beacon... UDP port 6892" (Section 5) | **High** |
+| **T1486** | Data Encrypted for Impact | "Cerber Decryptor" page displayed; encryption inferred from behavior (Section 5) | **Critical** |
+| **T1105** | Ingress Tool Transfer | Delivery of encoded executables from `tyu[.]benme[.]com` (Section 4) | **High** |
+
+**Consultant Note:** The incident report explicitly notes that the actual file encryption (the core of T1486) was not observed in the network capture, only the *intent* via the ransom page. Therefore, T1486 is confirmed as the *outcome* of the attack, even if the specific encryption packets were not captured in this specific Wireshark trace. The use of UDP (T1071) is a strong indicator of evasion tactics common in ransomware operations to avoid TCP-based firewall rules.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 5 verified, 0 to fix, 0 not in Fortis's data
+- ✅ MITRE ATT&CK T1189: Drive-by Compromise · [source](https://attack.mitre.org/techniques/T1189/)
+- ✅ MITRE ATT&CK T1203: Exploitation for Client Execution · [source](https://attack.mitre.org/techniques/T1203/)
+- ✅ MITRE ATT&CK T1071: Application Layer Protocol · [source](https://attack.mitre.org/techniques/T1071/)
+- ✅ MITRE ATT&CK T1486: Data Encrypted for Impact · [source](https://attack.mitre.org/techniques/T1486/)
+- ✅ MITRE ATT&CK T1105: Ingress Tool Transfer · [source](https://attack.mitre.org/techniques/T1105/)

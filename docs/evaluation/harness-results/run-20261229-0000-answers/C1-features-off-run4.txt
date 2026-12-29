@@ -1,0 +1,53 @@
+Based on the provided incident report excerpts, the Cerber ransomware infection demonstrates a clear progression through the MITRE ATT&CK framework. The evidence points to specific techniques within the **Execution**, **Persistence**, **Collection**, and **Exfiltration** tactics.
+
+Here is the mapping of observed behaviors to MITRE ATT&CK techniques, supported by evidence from the report.
+
+### 1. Execution: Exploitation of Software Vulnerability
+*   **Technique ID:** `T1190` (Exploit Public-Facing Application)
+*   **Evidence:** The report explicitly states the delivery mechanism was a "drive-by download" targeting a specific vulnerability.
+    *   *Excerpt:* "The kit targeted an out-of-date Flash Player... Adobe Flash Player 19.0.0.185, well out of date."
+    *   *Excerpt:* "Flash exploit delivered by tyu[.]benme[.]com" (Timeline frame 22:55:05).
+*   **Analysis:** The adversary leveraged a known vulnerability in the Adobe Flash Player plugin (a public-facing application) to execute code without user interaction. This matches the definition of T1190, where the attacker exploits a vulnerability in a web application or plugin to gain initial access.
+
+### 2. Execution: Supply Compromised Software on Hosted Computer
+*   **Technique ID:** `T1219` (Supply Compromised Software on Hosted Computer)
+*   **Evidence:** The report details the delivery of encoded executables via an exploit kit.
+    *   *Excerpt:* "Three executable downloads came from tyu[.]benme[.]com... Two identical files... and one different file of 500,096 bytes."
+    *   *Excerpt:* "The portal, wallet and spotsbill[.]com requests use an old 'MSIE 7.0' User-Agent instead of the user's IE11 string, which shows that the malware made them, not the user."
+*   **Analysis:** The exploit kit (RIG kit) served as the delivery mechanism for the ransomware payload. The use of a fake User-Agent string confirms the traffic originated from the compromised host (the malware), not the victim, indicating the software was successfully installed and executing on the host.
+
+### 3. Collection: Network Service Discovery
+*   **Technique ID:** `T1036` (Network Service Discovery)
+*   **Evidence:** The report describes a specific UDP beaconing pattern used to locate the ransomware's command-and-control (C2) infrastructure.
+    *   *Excerpt:* "UDP port 6892 to 90.2.1[.]0/27, 90.3.1[.]0/27, 91.239.24[.]0/23 | Network pattern | Cerber beacon" (Table of Indicators of Compromise).
+    *   *Excerpt:* "one-way UDP packets to port 6892 at hundreds of sequential addresses" (Timeline).
+*   **Analysis:** Cerber ransomware utilizes UDP port 6892 (a non-standard port often used for network discovery or specific C2 protocols) to scan a range of IP addresses. This behavior aligns with T1036, where the adversary scans the network to discover services, hosts, or specific ports to establish communication channels or gather intelligence.
+
+### 4. Exfiltration: Exfiltration Over Alternative Protocol
+*   **Technique ID:** `T1048` (Exfiltration Over Alternative Protocol)
+*   **Evidence:** The report indicates the malware is communicating with external servers using protocols that may bypass standard firewall rules or monitoring.
+    *   *Excerpt:* "UDP port 6892... Cerber beacon" (Table of Indicators of Compromise).
+    *   *Excerpt:* "Bitcoin wallet lookup via api[.]blockcypher[.]com" (Timeline frame 22:55:27).
+*   **Analysis:** While the primary C2 communication appears to be UDP (T1048), the malware also performs a Bitcoin wallet lookup via an API. In the context of ransomware, this is often part of the "Exfiltration" phase where the malware attempts to determine the current status of the ransom payment gateway or verify the wallet address before displaying the ransom note. The use of UDP for the beaconing phase is a classic example of using an alternative protocol to evade detection by protocols that only monitor TCP/HTTPS.
+
+### 5. Impact: Impact on Data
+*   **Technique ID:** `T1486` (Data Encrypted for Impact)
+*   **Evidence:** The report confirms the intent and partial observation of encryption.
+    *   *Excerpt:* "The ransom portal page is titled 'Cerber Decryptor' and shows Bitcoin payment instructions."
+    *   *Excerpt:* "Not observed: file encryption itself. The ransom page strongly suggests it, but which files were encrypted must be confirmed on the host..."
+*   **Analysis:** The presence of the "Cerber Decryptor" page is the definitive indicator of the T1486 technique. Although the report notes that the actual file encryption process was not observed in the packet capture (as it occurs locally on the disk), the behavior (downloading the decryptor, displaying the payment page) is the standard operational procedure for this technique.
+
+### Summary of Framework Mapping
+
+| Tactic | Technique ID | Technique Name | Evidence Source |
+| :--- | :--- | :--- | :--- |
+| **Execution** | `T1190` | Exploit Public-Facing Application | Targeting outdated Flash Player 19.0.0.185. |
+| **Execution** | `T1219` | Supply Compromised Software on Hosted Computer | Delivery of encoded executables via exploit kit. |
+| **Collection** | `T1036` | Network Service Discovery | UDP beaconing to sequential IP ranges on port 6892. |
+| **Exfiltration** | `T1048` | Exfiltration Over Alternative Protocol | Use of UDP for C2 communication and API lookups. |
+| **Impact** | `T1486` | Data Encrypted for Impact | Display of "Cerber Decryptor" ransom page. |
+
+**Note on Attribution:** The report identifies the malware family as **Cerber**. While the report does not explicitly name a specific threat actor group (e.g., APT28), Cerber ransomware has historically been associated with the **APT28 (Fancy Bear)** group and other state-sponsored actors, though it is also widely used by criminal syndicates. Attribution should be treated with caution until forensic evidence (such as specific code signatures or known actor infrastructure) is confirmed beyond the generic Cerber behavior described here.
+
+**Recommendation:**
+Per **NIST SP 800-53 IR-6**, the incident response team must immediately report these findings to the organization's Incident Response capability. The "Open questions" in the report (specifically regarding the 500 kB payload and encrypted files) should be prioritized for deep forensic analysis on the host to confirm the full scope of **T1486** and ensure no further **T1036** scanning is occurring.

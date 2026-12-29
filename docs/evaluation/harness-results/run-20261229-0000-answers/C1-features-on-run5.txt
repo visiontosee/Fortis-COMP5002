@@ -1,0 +1,46 @@
+Based on the provided incident report excerpts, this event demonstrates a classic **drive-by compromise** leading to **ransomware deployment**. The evidence clearly maps to specific MITRE ATT&CK techniques.
+
+Here is the technical analysis of the observed TTPs (Tactics, Techniques, and Procedures):
+
+### 1. Initial Access & Exploitation
+*   **Technique:** **T1189.001** (Drive-by Compromise)
+    *   **Evidence:** The report explicitly states: "This was a drive-by download... No user action was needed beyond normal browsing." The user visited `www[.]homeimprovement[.]com`, which contained an injected script (`/engine/classes/js/dle_js.js`) that added a hidden iframe pointing to an exploit kit (`tyu[.]benme[.]com`).
+    *   **Framework Reference:** MITRE ATT&CK T1189.001.
+*   **Technique:** **T1203.001** (Exploitation for Client Execution)
+    *   **Evidence:** The exploit kit targeted a specific vulnerability in the victim's browser plugins. The report notes the host was running "Adobe Flash Player 19.0.0.185, well out of date," and the timeline shows a "Flash exploit delivered by tyu[.]benme[.]com" at frame 3155.
+    *   **Framework Reference:** MITRE ATT&CK T1203.001.
+
+### 2. Execution & Ingress
+*   **Technique:** **T1105.001** (Ingress Tool Transfer)
+    *   **Evidence:** Following the exploit, the kit delivered three executable files (two 165 kB files and one 500 kB payload) from the external server `tyu[.]benme[.]com`. The report notes these files were encoded and did not have a normal Windows executable header ("MZ"), indicating they were transferred from an external adversary-controlled system into the compromised environment.
+    *   **Framework Reference:** MITRE ATT&CK T1105.001.
+
+### 3. Command and Control (C2)
+*   **Technique:** **T1071.001** (Application Layer Protocol)
+    *   **Evidence:** The malware established communication using UDP beacons. The report details "1,152 one-way packets to 576 sequential addresses on port 6892" (DHCPSpoofing port range) and communication with `spotsbill[.]com`. The use of UDP and standard ports (like 6892) allows the adversary to blend in with legitimate network traffic to avoid detection by firewalls or IDS/IPS.
+    *   **Framework Reference:** MITRE ATT&CK T1071.001.
+
+### 4. Impact (Ransomware)
+*   **Technique:** **T1486.001** (Data Encrypted for Impact)
+    *   **Evidence:** The primary indicator of impact is the appearance of the "Cerber Decryptor" ransom payment page on the victim's browser (frame 5269). While the report explicitly states "Not observed: file encryption itself" and notes that "which files were encrypted must be confirmed on the host," the behavior (ransom page, Bitcoin wallet lookup, specific User-Agent spoofing to `MSIE 7.0` to bypass detection) is definitive proof of the *intent* and *deployment* of a ransomware operation.
+    *   **Framework Reference:** MITRE ATT&CK T1486.001.
+
+### Summary of Techniques Identified
+| Technique ID | Tactic | Evidence Summary |
+| :--- | :--- | :--- |
+| **T1189.001** | Initial Access | Drive-by download via compromised website (`www[.]homeimprovement[.]com`). |
+| **T1203.001** | Execution | Exploitation of Adobe Flash Player 19.0.0.185 vulnerability. |
+| **T1105.001** | Ingress Tool Transfer | Delivery of encoded executables from `tyu[.]benme[.]com`. |
+| **T1071.001** | Command and Control | UDP beaconing to port 6892 and communication with `spotsbill[.]com`. |
+| **T1486.001** | Impact | Deployment of Cerber ransomware (evidenced by ransom page and wallet lookup). |
+
+**Consultant Note:** While the report confirms the *delivery* and *deployment* of the ransomware, it explicitly admits that the actual file encryption process was not observed in the packet capture. Therefore, the T1486 technique is confirmed by the presence of the ransom payload and behavior, but the specific encryption of files on the disk has not been verified by the available network evidence alone.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 6 verified, 0 to fix, 0 not in Fortis's data
+- ✅ MITRE ATT&CK T1189.001: Drive-by Compromise (parent technique T1189) (sub-technique not in Fortis's data; checked parent T1189) · [source](https://attack.mitre.org/techniques/T1189/001/)
+- ✅ MITRE ATT&CK T1203.001: Exploitation for Client Execution (parent technique T1203) (sub-technique not in Fortis's data; checked parent T1203) · [source](https://attack.mitre.org/techniques/T1203/001/)
+- ✅ MITRE ATT&CK T1105.001: Ingress Tool Transfer (parent technique T1105) (sub-technique not in Fortis's data; checked parent T1105) · [source](https://attack.mitre.org/techniques/T1105/001/)
+- ✅ MITRE ATT&CK T1071.001: Application Layer Protocol (parent technique T1071) (sub-technique not in Fortis's data; checked parent T1071) · [source](https://attack.mitre.org/techniques/T1071/001/)
+- ✅ MITRE ATT&CK T1486.001: Data Encrypted for Impact (parent technique T1486) (sub-technique not in Fortis's data; checked parent T1486) · [source](https://attack.mitre.org/techniques/T1486/001/)
+- ✅ MITRE ATT&CK T1486: Data Encrypted for Impact · [source](https://attack.mitre.org/techniques/T1486/)
