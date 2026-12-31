@@ -18,10 +18,10 @@
 
 | Answer | Time to first word | Time to finish | Screenshots |
 |---|---|---|---|
-| 4B – question | about 1 s | 11 s | `PC-lab-B1-4B-1.png` to `-4.png` |
-| 4B – follow-up | about 1 s | 9 s | `PC-lab-B1-4B-5.png` to `-8.png` |
-| 2B – question | about 1 s | 7 s | `PC-lab-B1-2B-1.png` to `-3.png` |
-| 2B – follow-up | 2 s | 5 s | `PC-lab-B1-2B-4.png` to `-6.png` |
+| 4B – question | about 1 s | 11 s | `33-lab-B1-4B-answer.png` |
+| 4B – follow-up | about 1 s | 9 s | `34-lab-B1-4B-2025-followup.png` |
+| 2B – question | about 1 s | 7 s | `35-lab-B1-2B-answer.png` |
+| 2B – follow-up | 2 s | 5 s | – |
 
 ## Expected answer (written before running)
 
@@ -198,7 +198,7 @@ to fill gaps from memory, which is how the old and made-up lists appeared.
 get **all 10 OWASP 2025 entries**, A01–A10 in order (before: 0 for question 1, and
 only A02 for question 2).
 
-**B1 rerun, 4B** (`PC-lab-B1-4B-after-routing-1.png` to `-4.png`): 6 s to first word
+**B1 rerun, 4B** (`36-stage3-B1-after-routing.png`): 6 s to first word
 (first message after restarting Fortis, so this includes loading the model), 14 s to finish.
 
 - Now uses **OWASP Top 10:2025** and mentions all 10 categories, with descriptions
@@ -217,7 +217,7 @@ I changed `build_context_block()` to include each control's official title, whic
 already stored in Fortis's data. Retrieval check: each entry now shows e.g.
 "A01:2025 ... Broken Access Control: ..." (`retrieval-check-B1-after-titles.txt`).
 
-**B1 rerun, 4B** (`PC-lab-B1-4B-after-titles-1.png` to `-5.png`): I sent a warm-up
+**B1 rerun, 4B** (`37-stage3-B1-after-titles.png`): I sent a warm-up
 message first so model loading wasn't included. About 1 s to first word, 11 s to
 finish. This also confirms the 6 s in the previous run was model loading.
 

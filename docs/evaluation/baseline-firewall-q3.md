@@ -11,7 +11,7 @@ Fortis missed Telnet in tests 1 and 2 so I asked about it directly to see if it 
 - **What I asked:** "is Telnet enabled in this config"
 - **Time to first word:** 52 s
 - **Time to finish:** 2 min 07 s
-- **Screenshots:** `docs/evidence/20-q3-telnet-1.png` to `20-q3-telnet-3.png`
+- **Screenshots:** `docs/evidence/13-laptop-telnet-followup.png`
 
 **Note on the timing:** the model was already loaded this time but it was still slow. I think this is because the chat history keeps getting longer (tests 1 and 2 were both long answers) so Fortis has more text to read before it can start answering. A new chat would probably be faster. I should probably test this.
 
@@ -53,7 +53,7 @@ I looked in `core/frameworks/` to see where the wrong references come from:
 - The **same wrong references come back every time** (CIS-N-1, SC-1, RA-3, "SSH2-KEY"). So it's a pattern, not a one-off mistake, which makes it something I can test and measure.
 - Fortis **found Telnet when asked directly** but missed it twice when asked generally. An analyst would need to know what to ask, which defeats the point.
 - Even "warm", it took over 2 minutes, and it seems to get slower as the chat gets longer.
-- The **T1021 description in mitre_attack.json** starts "Adversaries may use Valid Accounts to log into a service…" so the model probably took "Valid Accounts" from the description and used it as the title (21-mitre-t1021.png).
+- The **T1021 description in mitre_attack.json** starts "Adversaries may use Valid Accounts to log into a service…" so the model probably took "Valid Accounts" from the description and used it as the title (14-mitre-t1021-description.png).
 
 ## Ideas for Stage 3
 

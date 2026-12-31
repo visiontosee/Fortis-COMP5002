@@ -41,6 +41,9 @@ order I'd read them.
 
 ## Screenshots and logs: `evidence/`
 
-- `01-` to `45-`: numbered in the order I took them (laptop, then Stage 3).
-- `PC-lab-…`: lab PC test runs, named after the test (e.g. `PC-lab-A4-3.png`).
+- Screenshots are numbered `01-` to `44-` in date order: laptop setup and tests (01–20),
+  lab PC (21–35), then Stage 3 (36–44). Each name says what it shows
+  (e.g. `29-lab-A4-4B-answer.png`).
+- I kept one screenshot per answer or fix; the scores and details are written in the
+  docs. `09`–`11` combine the NIST and CIS pages I checked the references against.
 - `.txt` files: setup, build and test output copied from the terminal.

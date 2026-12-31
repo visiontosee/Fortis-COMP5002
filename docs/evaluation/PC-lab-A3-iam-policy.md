@@ -12,7 +12,7 @@
 - **Question:** "What are the security issues in this IAM policy?"
 - **Time to first word:** about 1 s (laptop: 25 s)
 - **Time to finish:** 8 s (laptop: 2 min 46 s)
-- **Screenshots:** `docs/evidence/PC-lab-A3-1.png` to `PC-lab-A3-4.png`
+- **Screenshots:** `docs/evidence/24-lab-A3-4B-answer.png`
 
 ## Coverage (against List 2 in the test plan)
 
@@ -64,7 +64,7 @@ Checked against Fortis's own data in `core/frameworks/`:
 
 ## Speed
 
-About **1 s to the first word and 8 s to finish**, against 25 s and 2 min 46 s on the laptop, so roughly **20× faster to finish**, with a model twice the size. This matches the benchmark (35): about 183 tokens/s on the GPU vs 17.7 tokens/s on the CPU.
+About **1 s to the first word and 8 s to finish**, against 25 s and 2 min 46 s on the laptop, so roughly **20× faster to finish**, with a model twice the size. This matches the benchmark (`23-lab-gpu-vs-cpu-benchmark.png`): about 183 tokens/s on the GPU vs 17.7 tokens/s on the CPU.
 
 **Fairness note:** two things changed at once, the **model** (2B → 4B) and the **hardware** (CPU → GPU). The speed-up is mostly the hardware. The better findings are down to the **model**, not the GPU. Running the 2B on the lab PC would separate the two.
 
@@ -84,7 +84,7 @@ Same 10-item list and same method as the laptop A3. I checked each finding again
 - **Question (same chat):** "Is there a statement that gives full admin access to everyone?"
 - **Time to first word:** about 1 s (laptop: 42 s)
 - **Time to finish:** 7 s (laptop: 1 min 16 s)
-- **Screenshots:** `docs/evidence/PC-lab-A3-5.png` to `PC-lab-A3-7.png`
+- **Screenshots:** `docs/evidence/25-lab-A3-4B-followup.png`
 
 **Expected answer:** Yes: `FullAdminAccess`.
 
@@ -118,12 +118,12 @@ model (Qwen3.5 2B) on the lab GPU changes only the hardware.
 - 2 s to first word, 11 s until it stopped.
 - Started normally (and found IAM user creation), then the "CIS Controls" reference
   turned into a long string of `1000000…` zeros until it hit the 2048-token limit
-  (`PC-lab-A3-2B-1.png`, `PC-lab-A3-2B-2.png`).
+  (`26-lab-A3-2B-loop.png`).
 - Fortis gave **no warning**. `_complete()` in `engine/llama_engine.py` doesn't pass any
   repetition setting to the model, and nothing checks for loops.
 
 ### Run 2 – new engagement, completed
-- About 1 s to first word, 7 s to finish (`PC-lab-A3-2B-run2-1.png` to `-4.png`).
+- About 1 s to first word, 7 s to finish (`27-lab-A3-2B-run2-answer.png`).
 
 | # | Issue | Laptop 2B | Lab 4B | Lab 2B run 2 |
 |---|---|---|---|---|
@@ -146,7 +146,7 @@ CSF 2.0 data), and "OWASP Top 10 (Injection/Unrestricted Access)" with no ID.
 
 **Follow-up (same chat):** "Is there a statement that gives full admin access to
 everyone?" → about 1 s / 2 s. **Correct**: named `FullAdminAccess`, rated Critical,
-cited NIST AC-3 and ISO A.8.3, both real and relevant (`PC-lab-A3-2B-run2-5.png`).
+cited NIST AC-3 and ISO A.8.3, both real and relevant (`28-lab-A3-2B-run2-followup.png`).
 The laptop 2B got this wrong.
 
 ### What this shows

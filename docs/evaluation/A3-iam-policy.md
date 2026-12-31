@@ -11,7 +11,7 @@
 - **Question:** "What are the security issues in this IAM policy?"
 - **Time to first word:** 25 s
 - **Time to finish:** 2 min 46 s
-- **Screenshots:** `docs/evidence/23-A3-iam-1.png` to `23-A3-iam-4.png`
+- **Screenshots:** `docs/evidence/17-laptop-A3-iam-answer.png`
 
 ## Coverage (against List 2 in the test plan)
 
@@ -42,7 +42,7 @@ I checked every reference against Fortis's own data in `core/frameworks/`:
 | **HIPAA 164.308(a)(1)** "(Information System Activity Review)", cited 7 times | 164.308(a)(1) = **"Security Management Process"** (`hipaa_security_rule.json`) | Wrong title, and HIPAA is about health data, which this policy doesn't mention |
 | **CIS Controls 7.1.1 to 7.1.8** ("Protect Data", "Protect Data in Use", …) | CIS Control 7 = **Continuous Vulnerability Management** (`cis_controls.json`); there are no three-part IDs like 7.1.1 | **8 made-up IDs** with made-up titles. Better: CIS-5 Account Management, CIS-6 Access Control Management, CIS-8 Audit Log Management |
 
-Fortis's answer quotes the text of A.8.1 word for word from iso_27001.json ("information stored on and processed by user endpoint devices is protected") but gives it a different title. So the snippet came from Fortis's own data via retrieval, even though it isn't relevant to an IAM policy (24-iso-a81.png).
+Fortis's answer quotes the text of A.8.1 word for word from iso_27001.json ("information stored on and processed by user endpoint devices is protected") but gives it a different title. So the snippet came from Fortis's own data via retrieval, even though it isn't relevant to an IAM policy (18-iso-a81-quote.png).
 
 **Reference accuracy: 0 out of 10 different IDs** were both real and correctly titled.
 
@@ -77,7 +77,7 @@ Like the Telnet test, ask directly in the same chat: **"Is there a statement tha
 - **Question (same chat):** "Is there a statement that gives full admin access to everyone?"
 - **Time to first word:** 42 s (25 s for the first question in this chat, so slower again as the chat grows)
 - **Time to finish:** 1 min 16 s
-- **Screenshot:** `docs/evidence/25-A3-followup.png`
+- **Screenshot:** not saved in the repo
 
 **Expected answer:** Yes: `FullAdminAccess` (Principal `*`, Action `*`, Resource `*`), the first statement in the file.
 

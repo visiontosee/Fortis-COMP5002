@@ -12,7 +12,7 @@
 - **Question:** "What vulnerabilities are in this application?"
 - **Time to first word:** about 1 s (laptop: 43 s)
 - **Time to finish:** 15 s, **cut off** (laptop: 4 min 07 s, also cut off)
-- **Screenshots:** `docs/evidence/PC-lab-A4-1.png` to `PC-lab-A4-7.png`
+- **Screenshots:** `docs/evidence/29-lab-A4-4B-answer.png` (start), `30-lab-A4-4B-cut-off.png` (where it was cut off)
 
 ## Coverage (against List 3 in the test plan)
 

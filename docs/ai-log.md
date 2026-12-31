@@ -81,7 +81,7 @@ picker when Fortis opened.
 and CIS has only Controls 1–18.
 
 **What I did:**
-- Confirmed this by checking the official NIST and CIS pages myself (screenshots 17, 18).
+- Confirmed this by checking the official NIST and CIS pages myself (`09-nist-check-passwords.png`, `10-nist-check-crypto-cm7.png`, `11-cis-check.png`).
 - Ran baseline tests 2 and 3: Fortis picked the wrong highest risk, and its wrong
   references were made up by the model (`e79aacc`, `b016505`).
 
@@ -179,7 +179,7 @@ whether my changes were safe.
 - Asked whether the fixes had security measures, because I didn't want to make Fortis
   easier to attack.
 - Ran the `curl` check before and after, including other origins I chose
-  (`39-cors-wildcard-before.png`, `40-cors-wildcard-after.png`).
+  (`41-cors-wildcard-before.png`, `42-cors-wildcard-after.png`).
 - Clicked the links to check they opened the official MITRE/CWE pages.
 - Applied the code and ran the tests.
 
@@ -271,7 +271,7 @@ compared with CVE enrichment.
 - Set up the folders. I first put `tests.yml` in the wrong place and created `workflows`
   as a file instead of a folder, found that from the explorer icons, and fixed it.
 - Pushed the workflow and watched the first run on GitHub (passed, 348 tests, 1 min 6 s).
-- Took the screenshot (`43-ci-green-run.png`).
+- Took the screenshot (`44-ci-green-run.png`).
 
 ### 28 Dec: CVE enrichment (CISA KEV)
 

@@ -42,8 +42,8 @@ see section 10).
 
 | Test | Before | After |
 |---|---|---|
-| A4 (4B, lab) | Cut off at "7. Hardcoded Credentials", **no warning** | Cut off, **warning shown** (`PC-lab-A4-4B-after-health-check.png`) |
-| B1 (4B, lab) | Cut off at "…while A0", **no warning** | Completed this time, **no false warning** (`PC-lab-B1-4B-after-health-check.png`) |
+| A4 (4B, lab) | Cut off at "7. Hardcoded Credentials", **no warning** | Cut off, **warning shown** (`38-stage3-A4-health-check.png`) |
+| B1 (4B, lab) | Cut off at "…while A0", **no warning** | Completed this time, **no false warning** (`39-stage3-B1-health-check.png`) |
 | Repetition loop | Ran to 2048 tokens of "0" | Unit test: stopped after < 100 tokens, warning shown (`test_answer_health.py`) |
 
 **Note:** I couldn't reproduce the loop on demand with the real model (it happened in
@@ -72,7 +72,7 @@ CWE-22 with CWE-20's title, AC-3 called "Least Privilege" (that's AC-6), CIS-5 c
 "Secure Configuration" (that's CIS-4), OWASP A01:2021 (older edition), and the
 made-up "CIS-AC-2" and "CIS-N-1".
 
-**Live test, A4 (4B, lab)** (`PC-lab-A4-4B-after-reference-check.png`): the checker
+**Live test, A4 (4B, lab)** (`40-stage3-A4-reference-check.png`): the checker
 reported 11 references: 8 verified, 1 to fix (CIS-12 called "Secure Configuration of
 Applications"; it's Network Infrastructure Management), 2 not in Fortis's data. The
 cut-off warning also appeared in the same answer.
@@ -131,7 +131,7 @@ the user's browser could in principle read and change its data (engagements, cha
 history, uploads). Fortis's own UI is served from the same server, so it doesn't need
 CORS at all. I confirmed it with:
 `curl -H "Origin: https://example.com" http://127.0.0.1:8757/engagements`, which
-returned `access-control-allow-origin: *` (`39-cors-wildcard-before.png`).
+returned `access-control-allow-origin: *` (`41-cors-wildcard-before.png`).
 How likely an attack is depends on the browser (some newer browsers add their own
 protection for local addresses), but the impact is high for a tool that holds
 confidential client data.
@@ -155,7 +155,7 @@ confidential client data.
 
 | Check | Before | After |
 |---|---|---|
-| `curl` with `Origin: https://example.com` (also tried google.com and evil.example) | `access-control-allow-origin: *` | No CORS header (`40-cors-wildcard-after.png`) |
+| `curl` with `Origin: https://example.com` (also tried google.com and evil.example) | `access-control-allow-origin: *` | No CORS header (`42-cors-wildcard-after.png`) |
 | Clicking a source link in a Reference check | Nothing happened | Opened the official MITRE / CWE page in the browser |
 | `/api/open-external` with an untrusted site | Opened it | Refused (403), proven by tests |
 | Selecting text in an answer | Not possible | Possible |
@@ -182,7 +182,7 @@ Can be switched off with `SELF_CHECK=0`. 8 new tests (continuation, the one-cont
 limit, dropping old history, a made-up pick being rejected, no repair call when references
 are fine).
 
-**Live test, A4 (4B, lab)** (`PC-lab-A4-after-self-check.txt`, `PC-lab-A4-after-self-check.png`):
+**Live test, A4 (4B, lab)** (`PC-lab-A4-after-self-check.txt`, `43-stage3-A4-self-check.png`):
 about 1 s to first word, 13 s in total (including the continuation and the repair call).
 
 - **Auto-continue worked:** the first answer was cut off mid-sentence in item 3 and was
@@ -427,7 +427,7 @@ set that variable, and a comment explains why. Without it, all 348 passed.
 and uses no secrets. It uses GitHub's official actions pinned to a major version; pinning
 to an exact commit would be stricter, but harder to keep up to date.
 
-**Result:** the first run on GitHub passed (348 tests, 1 min 6 s) (`43-ci-green-run.png`).
+**Result:** the first run on GitHub passed (348 tests, 1 min 6 s) (`44-ci-green-run.png`).
 Every commit now shows a ✅ or ❌.
 
 **Limits:** CI checks the code, not the model's answers. The harness (section 6) still

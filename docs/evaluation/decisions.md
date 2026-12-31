@@ -23,7 +23,7 @@ rather than restarting.
 **Upsides:**
 - More realistic evaluation: a typical student laptop vs a high-end GPU PC.
 - Found real problems I would have missed with one machine (L4–L6, entry 8).
-- The GPU build is about 10x faster than CPU (35), which makes the bigger models
+- The GPU build is about 10x faster than CPU (`23-lab-gpu-vs-cpu-benchmark.png`), which makes the bigger models
   and repeated tests practical.
 
 **Downsides / risks:**

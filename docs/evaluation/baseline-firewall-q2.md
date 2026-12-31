@@ -11,7 +11,7 @@ This was a follow-up question in the same engagement as test 1 to see if Fortis 
 - **What I asked:** "Which finding is highest risk and why?" (from Lab 2, step 6 in `training/01-lab-exercises.md`)
 - **Time to first word:** 1 min 14 s
 - **Time to finish:** 2 min 19 s
-- **Screenshots:** `docs/evidence/19-q2-1-highest-risk.png`, `19-q2-2-highest-risk.png`
+- **Screenshots:** `docs/evidence/12-laptop-A2-highest-risk.png`
 
 **Note on the timing:** this was my first message after restarting Fortis today so the time includes loading the model again. It also had test 1's long answer in the chat history which gives the model more text to read before it starts writing. I need to time a "warm" question (model already loaded) to get a fair speed number.
 

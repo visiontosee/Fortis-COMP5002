@@ -10,7 +10,7 @@ This is my first proper test of Fortis after getting it running. I wanted to see
 - **Mode:** General
 - **What I asked:** "What are the security issues in this firewall config?"
 - **How long it took:** about 30–60 seconds. This was the first message, so it also had to load the model. I need to time it properly with a stopwatch next time.
-- **Screenshots:** `docs/evidence/15-first-answer-1.png` to `15-first-answer-3.png`
+- **Screenshots:** `docs/evidence/08-laptop-A1-firewall-answer.png`
 
 To know what the "right answer" was, I used the list in the lab guide (`training/01-lab-exercises.md`, Lab 2) and also read through the config file myself to find anything else that was wrong.
 
@@ -52,10 +52,10 @@ So there were **9 mistakes in one answer**.
 
 | Issue | Fortis said | Correct control | Evidence |
 |---|---|---|---|
-| Weak / default passwords | RA-3 (Risk Assessment) | **IA-5** Authenticator Management (p. 138). RA-3 is about carrying out risk assessments, not passwords (p. 240) | `17-nist-check-ia5.png`, `17-nist-check-ra3.png` |
-| Weak crypto (DES, MD5, SSH v1) | SC-1 "Security Configuration" | **SC-13** Cryptographic Protection (p. 308). SC-1 is actually "Policy and Procedures" (p. 292) | `17-nist-check-sc13.png`, `17-nist-check-sc1.png` |
-| Telnet and HTTP turned on (Fortis missed these) | Not mentioned | **CM-7** Least Functionality (p. 104): turn off services that aren't needed or aren't secure | `17-nist-check-CM7.png` |
-| Made-up CIS IDs | "CIS-AC-2", "CIS-N-1" | CIS only has Controls 1–18. The right ones would be **Control 4** (Secure Configuration), **Control 5** (Account Management), **Control 8** (Audit Log Management) and **Control 12** (Network Infrastructure Management) | `18-cis-check.png`, `18-cis-source.png` |
+| Weak / default passwords | RA-3 (Risk Assessment) | **IA-5** Authenticator Management (p. 138). RA-3 is about carrying out risk assessments, not passwords (p. 240) | `09-nist-check-passwords.png` |
+| Weak crypto (DES, MD5, SSH v1) | SC-1 "Security Configuration" | **SC-13** Cryptographic Protection (p. 308). SC-1 is actually "Policy and Procedures" (p. 292) | `10-nist-check-crypto-cm7.png` |
+| Telnet and HTTP turned on (Fortis missed these) | Not mentioned | **CM-7** Least Functionality (p. 104): turn off services that aren't needed or aren't secure | `10-nist-check-crypto-cm7.png` |
+| Made-up CIS IDs | "CIS-AC-2", "CIS-N-1" | CIS only has Controls 1–18. The right ones would be **Control 4** (Secure Configuration), **Control 5** (Account Management), **Control 8** (Audit Log Management) and **Control 12** (Network Infrastructure Management) | `11-cis-check.png` |
 
 So all three of the mistakes I suspected (RA-3, SC-1 and the CIS IDs) were confirmed by the official documents.
 
