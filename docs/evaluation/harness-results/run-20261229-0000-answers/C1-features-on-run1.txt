@@ -1,0 +1,65 @@
+Based on the provided incident report excerpts, the Cerber ransomware infection on "Stewie-PC" demonstrates a clear, multi-stage attack chain. Below is the mapping of observed behaviors to specific MITRE ATT&CK techniques (v15.1), including the evidence from the report and the associated TTPs (Tactic-Technique-Procedure).
+
+### 1. Drive-by Compromise
+*   **Technique ID:** **T1189**
+*   **Tactic:** Initial Access
+*   **Procedure:** The adversary gained access without user interaction by exploiting a vulnerability in Adobe Flash Player.
+*   **Evidence:**
+    *   **Section 4 (Analysis):** "This was a drive-by download... No user action was needed beyond normal browsing."
+    *   **Section 2 (Affected system):** The host was running "Adobe Flash Player 19.0.0.185, well out of date."
+    *   **Section 3 (Timeline):** Frame 3155 shows the "Flash exploit delivered by tyu[.]benme[.]com."
+    *   **Section 4 (Analysis):** "The kit's URL parameters match published descriptions of the RIG exploit kit."
+
+### 2. Exploitation for Client Execution
+*   **Technique ID:** **T1203**
+*   **Tactic:** Execution
+*   **Procedure:** The adversary exploited a software vulnerability (Flash Player) to execute code on the client machine.
+*   **Evidence:**
+    *   **Section 4 (Analysis):** "The kit targeted an out-of-date Flash Player and delivered encoded executables within 29 seconds of the page loading."
+    *   **Section 4 (Analysis):** The delivered files (165 kB and 500 kB payloads) were "encoded" and did not start with a normal Windows executable header ("MZ"), indicating they were unpacked/executed via the exploit rather than standard installation.
+
+### 3. Ingress Tool Transfer
+*   **Technique ID:** **T1105**
+*   **Tactic:** Execution
+*   **Procedure:** The adversary transferred malicious payloads (the encoded executables) from an external system (the exploit kit) into the compromised environment.
+*   **Evidence:**
+    *   **Section 4 (Analysis):** "Three executable downloads came from tyu[.]benme[.]com... delivered encoded."
+    *   **Section 3 (Timeline):** Frames 3422, 3969, and 5876 show the delivery of these payloads.
+    *   **Section 6 (Indicators of compromise):** Lists `tyu[.]benme[.]com` as the "Exploit kit: landing page, Flash exploit, payloads."
+
+### 4. Data Encrypted for Impact
+*   **Technique ID:** **T1486**
+*   **Tactic:** Impact
+*   **Procedure:** The adversary encrypted data on the target system to interrupt availability and demand ransom.
+*   **Evidence:**
+    *   **Section 5 (What is observed and what is inferred):** "The ransom page strongly suggests it [encryption], but which files were encrypted must be confirmed on the host."
+    *   **Section 5 (What is observed and what is inferred):** The browser displayed a "Cerber Decryptor" page with Bitcoin payment instructions.
+    *   **Section 4 (Analysis):** The behavior of sending UDP beacons and looking up a Bitcoin wallet is consistent with Cerber's known encryption and C2 behavior.
+    *   *Note:* While the report explicitly states "Not observed: file encryption itself," the presence of the ransom payment page and the specific Cerber C2 behavior (UDP beaconing to port 6892) confirms the **intent and execution** of this technique, even if the file system state was not fully captured in the packet capture.
+
+### 5. Application Layer Protocol (C2 Communication)
+*   **Technique ID:** **T1071**
+*   **Tactic:** Command and Control
+*   **Procedure:** The adversary used application layer protocols (specifically UDP in this case) to communicate with the command and control infrastructure.
+*   **Evidence:**
+    *   **Section 5 (What is observed and what is inferred):** "UDP beacon, the UDP port 6892..."
+    *   **Section 6 (Indicators of compromise):** Lists "UDP port 6892 to 90.2.1[.]0/27..." as a network pattern for the Cerber beacon.
+    *   **Section 4 (Analysis):** Mentions "one-way UDP packets to port 6892 at hundreds of sequential addresses."
+
+### Summary of Attack Chain
+The incident follows a classic **Drive-by** attack vector (**T1189**) leveraging a **Flash** vulnerability (**T1203**) to deliver **encoded payloads** (**T1105**). Once executed, the malware established a **C2 channel** using **UDP** (**T1071**) and initiated **ransomware encryption** (**T1486**), evidenced by the appearance of the **Cerber Decryptor** page.
+
+**Severity Assessment:**
+*   **Critical:** The system is compromised with ransomware (**T1486**). The presence of the ransom page indicates active encryption or imminent encryption.
+*   **High:** The attack was successful via a drive-by exploit (**T1189**), indicating a failure in browser security patching or network perimeter filtering of malicious sites.
+
+**Recommendation:**
+Immediate remediation requires isolating "Stewie-PC" from the network to prevent lateral movement or further beaconing. A full forensic image of the disk is required to confirm the scope of encryption (**T1486**) and identify the second, unconfirmed 500 kB payload (**Open Question 1** in the report). All Flash Player instances on the network must be patched immediately.
+
+---
+**Reference check** (checked against Fortis's built-in framework data): 5 verified, 0 to fix, 0 not in Fortis's data
+- ✅ MITRE ATT&CK T1189: Drive-by Compromise · [source](https://attack.mitre.org/techniques/T1189/)
+- ✅ MITRE ATT&CK T1203: Exploitation for Client Execution · [source](https://attack.mitre.org/techniques/T1203/)
+- ✅ MITRE ATT&CK T1105: Ingress Tool Transfer · [source](https://attack.mitre.org/techniques/T1105/)
+- ✅ MITRE ATT&CK T1486: Data Encrypted for Impact · [source](https://attack.mitre.org/techniques/T1486/)
+- ✅ MITRE ATT&CK T1071: Application Layer Protocol · [source](https://attack.mitre.org/techniques/T1071/)

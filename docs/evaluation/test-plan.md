@@ -56,6 +56,10 @@ To make results comparable, every test follows these rules:
 
 ### C. Features (does it work?)
 
+*Note (added 30 Dec):* my original dataset tests in Stage 3 were also named C1–C4
+(`evaluation/tests.json`, `dataset-results.md`). They are different tests: these C1–C4
+are feature checks. In the report I call the dataset ones "dataset C1–C4".
+
 | ID | Lab | What I do | Pass if | Repeat after Stage 3? |
 |---|---|---|---|---|
 | C1 | Lab 3 | In the A1 engagement: `generate a docx report` | A DOCX is created and opens, and its findings match the chat findings | No |

@@ -13,6 +13,49 @@ No Docker. No cloud APIs. One script, one window. All data stays on the
 machine (`%APPDATA%\Fortis` on Windows, `~/.local/share/Fortis` elsewhere) —
 models, vector store, uploads, reports, engagement store, and chat history.
 
+## My COMP5002 CW2 work
+
+This is my fork of [kenobicjj/Fortis](https://github.com/kenobicjj/Fortis) for
+COMP5002 CW2. I deployed it (Stage 1), tested it on a laptop and a lab PC (Stage 2),
+and improved it based on what the tests showed (Stage 3).
+
+- **Report:** `report.pdf` (added at submission)
+- **Demo video:** link added at submission
+- **Start here for the evidence:** [`docs/README.md`](docs/README.md)
+
+### What I changed (Stage 3)
+
+| Change | Main files | Result (details in `docs/evaluation/stage3-results.md`) |
+|---|---|---|
+| Framework-aware retrieval + titles in the context | `core/framework_router.py`, `core/rag.py` | B1 OWASP precision 0% → 100% |
+| Document-based framework retrieval | `core/document_retrieval.py` | C1 ATT&CK coverage 30% → 83%, A4 44% → 87% (5 runs each) |
+| Answer health check (cut-offs, loops) | `core/answer_health.py` | Cut-offs are flagged and continued; repeating loops are stopped |
+| Reference checker (ATT&CK, CWE, OWASP, NIST, CIS…) | `core/reference_checker.py` | Made-up or wrong references are flagged under each answer |
+| Self-check (check → fix → re-check) | `core/self_check.py` | Suggested corrections, 7 of 11 right; shown as suggestions only |
+| CVE enrichment and grounding (offline CISA KEV copy) | `core/cve/`, `scripts/update_kev.py` | 7 of 7 invented CVEs flagged |
+| Evaluation harness | `evaluation/` | Repeatable off-vs-on runs with saved results |
+| Original dataset (from my CW1 Cerber analysis) | `evaluation/dataset/` | Tests C1–C4 |
+| CI | `.github/workflows/tests.yml` | 358 tests run on every push |
+| Security and bug fixes | see `docs/troubleshooting-log.md` | e.g. CORS wildcard removed, setup and model dialog fixes |
+
+The main Stage 3 features can be switched off in settings, so the harness can compare off and on.
+
+### Running the tests and the harness
+
+```powershell
+# All tests (no model or GPU needed; the same as CI)
+.\.venv\Scripts\python.exe -m pytest desktop/tests -q
+
+# Harness: each test 3 times, Stage 3 features off then on (needs a downloaded model)
+.\.venv\Scripts\python.exe -m evaluation.harness --runs 3 --compare
+```
+
+Results are saved in `docs/evaluation/harness-results/`. More options are in
+`docs/evaluation/harness.md`.
+
+Everything below this point is the original Fortis README, apart from the repo layout,
+which I updated.
+
 ## Quick start
 
 ```powershell
@@ -113,17 +156,23 @@ there are no telemetry or cloud calls.
 ## Repo layout
 
 ```
-fortis/
+Fortis-COMP5002/
 ├── setup.ps1 / setup.sh       # one-command setup + launch
-├── core/                      # RAG backend (lib): ingestion, Chroma, RAG,
-│   │                          # map-reduce analysis, report renderers,
+├── core/                      # RAG backend: ingestion, Chroma, RAG, reports,
 │   │                          # report intent, engagement/chat store
-│   ├── frameworks/            # NIST/OWASP/CIS/… seed corpus + PDF loader
-│   └── reports/               # docx/pptx/pdf renderers + schema
+│   │                          # + my Stage 3 modules (router, document retrieval,
+│   │                          #   answer health, reference checker, self-check)
+│   ├── frameworks/            # NIST/OWASP/CIS/ATT&CK/… seed corpus + PDF loader
+│   ├── cve/                   # offline CISA KEV copy (my CVE check)
+│   ├── reports/               # docx/pptx/pdf renderers + schema
+│   └── routers/               # API routes (chat, upload, report, …)
 ├── engine/                    # llama.cpp runtime, GGUF tiers, hw detection
 ├── server/                    # FastAPI app, UI API, static chat UI
 ├── desktop/app.py             # pywebview launcher
-├── desktop/tests/             # offline integration suite (no GPU/network)
-├── training/                  # workshop guides + lab docs
-└── openwebui/                 # Open WebUI container (optional chat UI)
+├── desktop/tests/             # offline test suite (no GPU/network), run by CI
+├── evaluation/                # my harness, test definitions, dataset
+├── scripts/                   # update_kev.py (refreshes the KEV copy)
+├── docs/                      # my evidence: logs, results, screenshots
+├── .github/workflows/         # CI: runs the tests on every push
+└── training/                  # workshop guides + lab docs (sample test files)
 ```

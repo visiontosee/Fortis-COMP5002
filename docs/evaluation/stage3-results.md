@@ -373,6 +373,18 @@ unchanged). If there are no usable paragraphs, it falls back to the old search. 
 | A3, C3, C4 | | No clear change | |
 | Time to first word | 0.2–0.37 s | 0.4–0.57 s | |
 
+**Confirmation with 5 runs** (`run-20261229-0000`, C1 and A4 only, off vs on in the same run):
+
+| Test | Off (5 runs) | On (5 runs) |
+|---|---|---|
+| **C1** ATT&CK techniques | 50, 17, 17, 17, 50% (average 30%) | **83, 83, 83, 83, 83%** (average 83%) |
+| **A4** code review | 43, 43, 50, 36, 50% (average 44%), cut off 5/5 | **93, 93, 79, 86, 86%** (average 87%), cut off 1/5 |
+| A4 total time | about 13 s | about 24 s |
+
+The ranges don't overlap: the worst "on" A4 run (79%) beats the best "off" run (50%), and
+C1 "on" scored 83% in all 8 runs across both harness runs (3 + 5). The "off" scores varied
+again (C1 17–50%), which is why off and on are always compared within the same run.
+
 Checked by hand: all three C1 answers name T1189, T1203, T1105, T1486 and T1071 with
 evidence, and none use T1190/T1566 (before: 4 of 6 runs did). T1027 is still never named,
 and one answer still invents a CVE.
