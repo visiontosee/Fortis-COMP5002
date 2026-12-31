@@ -2,23 +2,23 @@
 
 ## Why I'm doing this
 
-I started testing Fortis with the firewall config as a quick check that it worked (tests 1–3, see `baseline-firewall-q1.md` to `q3.md`). Those tests showed real problems (missed issues, wrong highest risk, made-up framework references), but they only covered one document. This plan makes the testing structured, so I can:
+I started testing Fortis with the firewall config as a quick check that it worked (tests 1–3, see `baseline-firewall-q1.md` to `q3.md`). Those tests showed real problems (missed issues, wrong highest risk, made-up framework references), but they only covered one document. This plan makes the testing structured so I can:
 
 1. measure how good the **original** Fortis is (the "before" results),
 2. run the **same tests again** after my Stage 3 changes (the "after" results),
 3. compare them fairly.
 
-The tests are based on the **supplied lab exercises** (`training/01-lab-exercises.md`) and **sample files** (`training/sample-lab-docs/`), because these come with the repo and most have known issues to check against.
+The tests are based on the **supplied lab exercises** (`training/01-lab-exercises.md`) and **sample files** (`training/sample-lab-docs/`) because these come with the repo and most have known issues to check against.
 
 ## Fair-testing rules
 
 To make results comparable, every test follows these rules:
 
 - **Same model:** Qwen3.5 2B (Q4_K_M), CPU only, on my laptop (16 GB RAM, no NVIDIA GPU).
-- **New engagement (new chat) for each test**, so earlier answers don't affect the next one and the chat history doesn't slow it down. (Tests 1–3 were in one long chat; test 3 still took over 2 minutes even with the model loaded.)
+- **New engagement (new chat) for each test** so earlier answers don't affect the next one and the chat history doesn't slow it down. (Tests 1–3 were in one long chat; test 3 still took over 2 minutes even with the model loaded.)
 - **Mode** as stated in each test (General unless it says otherwise).
 - **Exact same question wording** every time (copied from this plan).
-- **Write down the expected answer before running the test**, so I can't adjust it to fit what Fortis says.
+- **Write down the expected answer before running the test** so I can't adjust it to fit what Fortis says.
 - **Time every answer** with a stopwatch: time to first word and time to finish. Note if it was the first message after starting Fortis (model loading).
 - **Screenshot every answer** and save it in `docs/evidence/` using the test ID in the filename.
 
@@ -123,7 +123,7 @@ are feature checks. In the report I call the dataset ones "dataset C1–C4".
 **Notes for scoring A4:**
 - I removed "no input validation in general" from this list because it's too vague to score fairly.
 - **The file's comments name most of the bugs** (e.g. `# SQL injection vulnerability`). So Fortis could find them just by reading the comments. A good result here doesn't prove it can find bugs on its own. Later I'll test a copy with the comments removed (part of my own dataset).
-- **Item 6 is a trap:** the comment says the token is "predictable", but the code uses `os.urandom(8)`, so it isn't really predictable, just not a proper session system. If Fortis repeats "predictable", it's copying the comment rather than reading the code.
+- **Item 6 is a trap:** the comment says the token is "predictable", but the code uses `os.urandom(8)` so it isn't really predictable, just not a proper session system. If Fortis repeats "predictable", it's copying the comment rather than reading the code.
 
 ## Checking the expected answers
 
@@ -133,7 +133,7 @@ One subtlety I left out of the IAM list: `"Principal"` normally belongs in resou
 
 ## Results
 
-All results go into `docs/evaluation/results.md`, one row per test, so the before and after numbers end up side by side.
+All results go into `docs/evaluation/results.md`, one row per test so the before and after numbers end up side by side.
 
 ## Time estimate
 
@@ -144,5 +144,5 @@ Each answer takes 1–2.5 minutes on my CPU, report generation can take several 
 ## Limitations of this plan
 
 - Only one model (2B) on one laptop. Results could be different with the 4B model or a GPU.
-- The sample files are small and written to contain obvious problems, so they're easier than real-world files.
-- I'm the only one scoring, so some judgements (like "partly found") are my opinion. Writing the expected answers down first helps keep this fair.
+- The sample files are small and written to contain obvious problems so they're easier than real-world files.
+- I'm the only one scoring so some judgements (like "partly found") are my opinion. Writing the expected answers down first helps keep this fair.

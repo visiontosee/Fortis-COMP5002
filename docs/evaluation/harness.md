@@ -6,7 +6,7 @@ enhancement: benchmark automation). Test definitions are in `evaluation/tests.js
 
 ## What it does
 
-- Starts its own Fortis server on port 8799 with a **temporary data folder**, so my real
+- Starts its own Fortis server on port 8799 with a **temporary data folder** so my real
   engagements aren't touched (it still uses my downloaded models).
 - Sends one untimed warm-up question so model loading isn't counted.
 - For each test: new engagement, uploads the test file, asks the exact question over real
@@ -50,9 +50,9 @@ in passing", and it can't give half points. So my **manual scores stay the refer
 
 - The first version counted "MD5 for password hashing" as found because the keyword
   `hash_password` appeared in **code the answer quoted**, not in a finding. I removed that
-  keyword, so quoted code no longer counts.
+  keyword so quoted code no longer counts.
 - The remaining difference is the session token: the answer was cut off right after its
-  heading, so I gave it half a point, but keyword matching can only say found / not found.
+  heading so I gave it half a point, but keyword matching can only say found / not found.
 
 So for this answer the harness was within half a point of my manual score, but it tends
 to **over-count** when an answer quotes code or names an issue without explaining it.
@@ -65,5 +65,5 @@ to **over-count** when an answer quotes code or names an issue without explainin
   (IDs not in the data are "can't be checked", not wrong).
 - `--compare` "off" isn't the original Fortis: my bug fixes (setup, tests, model dialog,
   security fixes) stay in, only the four Stage 3 features are switched off.
-- Answers vary between runs, so small differences between "off" and "on" with only a few
+- Answers vary between runs so small differences between "off" and "on" with only a few
   runs may just be chance.

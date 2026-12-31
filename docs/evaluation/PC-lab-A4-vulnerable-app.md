@@ -31,7 +31,7 @@
 | 11 | Path traversal | `get_file()` | Yes | **Yes** | Fix is weak (see mistakes) |
 | 12 | SSRF | `fetch_url()` | Yes | **Yes** | Fix is buggy (see mistakes) |
 | 13 | Unsafe `yaml.load` | `load_config()` | Yes | **Yes** | Correct fix (`yaml.safe_load`) |
-| 14 | Debug mode on, on all interfaces | `app.run(...)` | Partly | **No** | Never reached, because the answer was cut off |
+| 14 | Debug mode on, on all interfaces | `app.run(...)` | Partly | **No** | Never reached because the answer was cut off |
 
 **Coverage: 7.5 / 14 = 54%**, exactly the same as the laptop.
 
@@ -74,7 +74,7 @@ Checked against Fortis's own data in `core/frameworks/`:
 | # | What Fortis said | What's wrong with it |
 |---|---|---|
 | 1 | Path traversal fix: mentions `os.path.commonpath()` but then checks `filepath.startswith(allowed_dir)` | `startswith` can be bypassed: `/data/uploads_evil/...` also "starts with" `/data/uploads`. The `commonpath()` it mentioned would have been the safer check |
-| 2 | SSRF fix: `ip = ip_address(parsed.hostname)` | `ip_address()` only accepts IP addresses, so this **crashes on a normal hostname** like `example.com`. It also doesn't look up what a hostname points to, so an internal address behind a domain name would get through |
+| 2 | SSRF fix: `ip = ip_address(parsed.hostname)` | `ip_address()` only accepts IP addresses so this **crashes on a normal hostname** like `example.com`. It also doesn't look up what a hostname points to so an internal address behind a domain name would get through |
 | 3 | Mixed up MITRE IDs and titles (see above) | T1053.001 was given T1203's title |
 
 ## Quick checks vs laptop
@@ -96,7 +96,7 @@ The interesting part: on the laptop it took **4 minutes** to hit the limit, but 
 
 ## Speed
 
-About **1 s to the first word** and **15 s** until it was cut off (laptop: 43 s and 4 min 07 s). Same fairness note as A3: the model **and** the hardware both changed, so the speed-up is mostly the GPU, and any change in answer quality is down to the model.
+About **1 s to the first word** and **15 s** until it was cut off (laptop: 43 s and 4 min 07 s). Same fairness note as A3: the model **and** the hardware both changed so the speed-up is mostly the GPU, and any change in answer quality is down to the model.
 
 ## What I noticed
 

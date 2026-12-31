@@ -64,7 +64,7 @@ Checked against Fortis's own data in `core/frameworks/`:
 
 ## Speed
 
-About **1 s to the first word and 8 s to finish**, against 25 s and 2 min 46 s on the laptop, so roughly **20× faster to finish**, with a model twice the size. This matches the benchmark (`23-lab-gpu-vs-cpu-benchmark.png`): about 183 tokens/s on the GPU vs 17.7 tokens/s on the CPU.
+About **1 s to the first word and 8 s to finish**, against 25 s and 2 min 46 s on the laptop so roughly **20× faster to finish**, with a model twice the size. This matches the benchmark (`23-lab-gpu-vs-cpu-benchmark.png`): about 183 tokens/s on the GPU vs 17.7 tokens/s on the CPU.
 
 **Fairness note:** two things changed at once, the **model** (2B → 4B) and the **hardware** (CPU → GPU). The speed-up is mostly the hardware. The better findings are down to the **model**, not the GPU. Running the 2B on the lab PC would separate the two.
 
@@ -109,7 +109,7 @@ problem, not a retrieval problem. References were also the best so far
 ## Extra: same test with the 2B model on the lab PC (18 Dec 2026)
 
 **Why:** in the main lab test, both the model (2B → 4B) and the hardware (CPU → GPU)
-changed, so I couldn't tell which one made the difference. Running the laptop's
+changed so I couldn't tell which one made the difference. Running the laptop's
 model (Qwen3.5 2B) on the lab GPU changes only the hardware.
 
 **Model:** Qwen3.5 2B (Q4_K_M), all layers on the GPU. Same file, mode and questions.
@@ -159,5 +159,5 @@ The laptop 2B got this wrong.
 - **The same model varies a lot between runs** (run 1 looped, run 2 was the best
   coverage so far, and the follow-up was right where the laptop was wrong). One run
   per test isn't enough, which is why D1 (repeated runs) matters.
-- **Speed:** on the GPU, the 2B (7 s) and 4B (8 s) take about the same time, so there's
+- **Speed:** on the GPU, the 2B (7 s) and 4B (8 s) take about the same time so there's
   no speed reason to use the smaller model on this machine.

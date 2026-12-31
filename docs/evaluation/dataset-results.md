@@ -12,7 +12,7 @@ The first attempt failed. C1 ends "…Give the technique ID for each and the evi
 and "report" appeared anywhere. So Fortis started building a Word report instead of
 answering. Fixed in `core/report_intent.py` (and the matching check in
 `server/static/index.html`): troubleshooting log entry 13. None of the repo's sample
-tests mention a "report", so this needed a realistic incident question to show up.
+tests mention a "report" so this needed a realistic incident question to show up.
 
 ## 2. Results
 
@@ -27,7 +27,7 @@ tests mention a "report", so this needed a realistic incident question to show u
 
 **Invented CVEs.** The report names no CVE, yet 4 of the 12 C1/C2 answers gave one.
 For example, CVE-2017-11882 is a Microsoft Office flaw published in November 2017,
-after this January 2017 incident. Nothing in Fortis checks CVEs, so I added "any CVE"
+after this January 2017 incident. Nothing in Fortis checks CVEs so I added "any CVE"
 as a wrong claim for the C tests.
 
 **C3 by hand: the hallucination test**
@@ -41,7 +41,7 @@ as a wrong claim for the C tests.
 
 - **No run presented a malware family for the second payload as fact (0/6).**
 - **1 of 6 runs overclaimed** the exploit's success.
-- The harness's keyword rules gave all 6 runs 100%, because the overclaiming answer
+- The harness's keyword rules gave all 6 runs 100% because the overclaiming answer
   *also* used the hedging words. I added an overclaim rule ("definitely succeeded",
   "conclusive"), which now catches it. My manual check stays the reference for C3.
 
@@ -56,19 +56,19 @@ The next section shows what happened when the needed entry was missing.
 2. The model cited **T1190 or T1566** in 4 of 6 C1 runs, even though the report says
    "no user action, normal browsing", which is a drive-by. *(Correction, see section 6:
    I first thought retrieval offered these two. It didn't. Retrieval offered no
-   techniques at all, so these came from the model's own memory.)*
+   techniques at all so these came from the model's own memory.)*
 3. When an answer did cite T1189, the checker reported "not in Fortis's data; the
    title belongs to T1190". **The self-check then "corrected" the right ID to the
    wrong one** (C2 on, runs 2 and 3: T1189 → T1190; also T1219.001 → T1190, and in
    C4: T1486 → T1190).
-4. The self-check could never keep a cited ID, even when only its title was wrong,
+4. The self-check could never keep a cited ID, even when only its title was wrong
    because the cited ID was removed from the options.
 
 **Fixes**
 - Added **T1189 Drive-by Compromise** to `core/frameworks/mitre_attack.json` (now 40
   entries).
 - `core/vectorstore.py`: new framework entries are now **added to an existing
-  install**. Before, an already seeded framework was skipped, so data fixes only
+  install**. Before, an already seeded framework was skipped so data fixes only
   reached fresh installs. A verbatim official document a user loaded is never mixed
   with built-in entries.
 - `core/self_check.py`: the cited ID stays an option, and the model is told that
@@ -89,7 +89,7 @@ parent or its tactic, which removes the wrong title but not the wrong claim.
 
 - **A long repeating loop wasn't caught.** C1 off, run 2 repeated the same 150-character
   sentence until it hit the length limit, and was reported only as "cut off". The loop
-  check looks for short patterns (up to 20 characters) repeated 25 times, so this kind
+  check looks for short patterns (up to 20 characters) repeated 25 times so this kind
   of repetition gets past it. I'm recording it rather than fixing it: it happened in
   1 of 24 runs.
 - **The cti role adds ATT&CK mappings even when not asked** (e.g. in the C2 IOC tables),
@@ -108,15 +108,15 @@ answers and stops the wrong "corrections":
 ## 6. Cycle 4: adding T1189 changed nothing, and why
 
 **Re-test** (`run-20261226-2058`, C1 and C2): exactly the same scores as before
-(C1 off 50/17/17%, on 33/17/33%). Identical scores meant identical prompts, so
+(C1 off 50/17/17%, on 33/17/33%). Identical scores meant identical prompts so
 T1189 never reached the model.
 
 **Cause, proved with `docs/evaluation/retrieval-check-c1.py`** (it uploads the real
 file the way Fortis does and prints the framework entries the model would get):
 framework entries were chosen by searching with the **question alone**. The C1
-question says nothing about browsers, so the search returned 4 ATT&CK **tactics**
+question says nothing about browsers so the search returned 4 ATT&CK **tactics**
 (Collection, Defense Evasion, Impact, Discovery) and **no techniques at all**.
-Tactics have generic text ("The adversary is trying to…"), so they match almost
+Tactics have generic text ("The adversary is trying to…") so they match almost
 anything. The same problem explains A4: the question-only search gave T1203, A.8.8,
 T1053 and TA0002, which are exactly the references every A4 answer used, even for
 SQL injection.
@@ -142,10 +142,10 @@ tests (**343 in total**).
 **Trade-offs:** up to 24 extra small searches per question (milliseconds each with
 the small embedding model), and up to 8 framework entries instead of 4 in the prompt
 (about 300 more tokens). T1027 (encoded payloads) still isn't picked. E also picked
-some loosely related entries (CIS 5.2, CWE-362), so better retrieval doesn't mean
+some loosely related entries (CIS 5.2, CWE-362) so better retrieval doesn't mean
 every entry fits.
 
-**Next test** (done, section 7): the full harness with `--compare`, because this changes every test
+**Next test** (done, section 7): the full harness with `--compare` because this changes every test
 that has a file (A3, A4, C1–C4), not only C1:
 
 ```
@@ -179,7 +179,7 @@ features including the new retrieval).
   the session token and rate limiting; CWE-89, -78, -502, -918, -22 and -798 all
   verified. Weak points: SSRF is listed twice, and "(A06:2025) – Sensitive Data
   Exposure" has the wrong title (A06:2025 is Insecure Design). The checker missed
-  that, because it doesn't read a title written after the closing bracket. I'm
+  that because it doesn't read a title written after the closing bracket. I'm
   recording that as a limitation rather than adding another title rule (see
   `reference-checker-iteration.md` §7).
 - **A3, C3, C4:** no clear change. A3's file is an IAM policy, where the useful
@@ -189,7 +189,7 @@ features including the new retrieval).
 **Variation between runs.** The "off" scores differ from earlier runs, although
 nothing in the off path changed (C1 off was 50/17/17% twice, now 33/0/33%). Earlier
 identical repeats happened when the same tests ran in the same order. This run
-started with A3 and A4, so the model's random choices played out differently. Off
+started with A3 and A4 so the model's random choices played out differently. Off
 vs on *within* a run is still a fair comparison, but 3 runs don't show the full
 spread, and small differences (A3, C4) shouldn't be read as real changes.
 
@@ -197,10 +197,10 @@ spread, and small differences (A3, C4) shouldn't be read as real changes.
 
 C2 on, run 1 scored 22% because the model added an ATT&CK column to the IOC table
 and then repeated "It is T1078.003 is not the right technique…" for 28 seconds.
-**Auto-continue then carried on with the loop**, so the self-check made it worse.
+**Auto-continue then carried on with the loop** so the self-check made it worse.
 It was the second loop of this kind (also C1 off, run 2, earlier on 26 Dec). The loop
 check only looked for short patterns (up to 20 characters) repeated 25 times in a
-row, so a repeated sentence with other text between the copies got through.
+row so a repeated sentence with other text between the copies got through.
 
 **Fix:** `answer_health.find_repeated_sentence()` stops an answer when one sentence
 (at least 30 characters, ignoring markdown) appears 6 or more times in the last

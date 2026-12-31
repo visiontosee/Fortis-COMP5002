@@ -5,7 +5,7 @@ before/after evidence. All lab PC runs use Qwen3.5 4B on the GPU unless stated.
 
 ## 1. Framework-aware retrieval + titles in the context (RAG improvement)
 
-**Problem:** B1 ("What are the OWASP Top 10 risks…") retrieved no OWASP entries,
+**Problem:** B1 ("What are the OWASP Top 10 risks…") retrieved no OWASP entries
 so both models answered from memory (2021 list, a made-up "2023" list, or a
 made-up 2025 list).
 
@@ -35,7 +35,7 @@ starts repeating a short pattern (`core/answer_health.py`, new; `engine/llama_en
 `engine/__init__.py`, `core/routers/chat.py` changed). 10 new tests.
 
 **Design decision:** I kept the 2048-token limit rather than raising it. A higher limit
-could run out of the model's 8,192-token context when big files are attached, so a
+could run out of the model's 8,192-token context when big files are attached so a
 clear warning seemed safer. Limits: only the streaming chat (used by the app) is
 covered, and repeated phrases longer than 20 characters aren't detected (fixed later,
 see section 10).
@@ -47,7 +47,7 @@ see section 10).
 | Repetition loop | Ran to 2048 tokens of "0" | Unit test: stopped after < 100 tokens, warning shown (`test_answer_health.py`) |
 
 **Note:** I couldn't reproduce the loop on demand with the real model (it happened in
-1 of 2 runs), so the loop part is proven by the unit test rather than a live run.
+1 of 2 runs) so the loop part is proven by the unit test rather than a live run.
 
 **Seen in the A4 rerun (for the next enhancement):** references from the model's
 memory were still wrong, e.g. "T1083 (Exploitation for Client Execution)" (T1083 is
@@ -84,14 +84,14 @@ cut-off warning also appeared in the same answer.
   source link) both say "Improper Neutralization of Special Elements used in an OS
   Command".
 - **CIS-12** flagged: the answer called it "Secure Configuration of Applications", but
-  Fortis's data says "Network Infrastructure Management", so the flag was correct.
+  Fortis's data says "Network Infrastructure Management" so the flag was correct.
 
 But when I read the whole answer, I found the checker had **missed** a wrong reference:
 "(A03:2025 Injection)" twice and "(A03:2025 Misconfiguration)" once. A03:2025 is
 Software Supply Chain Failures. It missed them because the title was written inside
 the same brackets as the ID, which the checker didn't look for. I fixed this and added
 3 tests built from this answer. With the fix, the same answer gives 7 verified, 2 to
-fix (A03:2025, CIS-12) and 2 not in Fortis's data, so citation accuracy is
+fix (A03:2025, CIS-12) and 2 not in Fortis's data so citation accuracy is
 **7 of 9 (78%)**, not 8 of 9. Each distinct ID is counted once, even if it's used
 several times.
 
@@ -101,18 +101,18 @@ in enhancement 1 plus normal variation between runs, not because of the checker.
 
 **Design decisions and limits:**
 - "Not in Fortis's data" is not treated as "made up". Fortis only holds part of some
-  frameworks (e.g. 39 ATT&CK entries), so these are marked "can't be checked here",
+  frameworks (e.g. 39 ATT&CK entries) so these are marked "can't be checked here",
   with a link to the official page where possible.
-- Titles are compared loosely (word by word), so short or paraphrased titles still
+- Titles are compared loosely (word by word) so short or paraphrased titles still
   pass, and headings with several IDs ("A03/A02") are skipped to avoid false alarms.
-- A test showed a one-word title could match another entry by chance, so "belongs to"
+- A test showed a one-word title could match another entry by chance so "belongs to"
   needs at least two matching words, unless the one word is a whole title
   (e.g. "Injection" = A05:2025).
 - It checks that an ID exists and has the right title, **not whether it's relevant**
   (e.g. RA-3 for passwords passes). That would need the AI itself (next enhancement).
 - Source links go to the exact entry only for MITRE ATT&CK and CWE (built from the ID).
   For other frameworks (e.g. CIS, OWASP, ISO) Fortis's data only has one general link
-  per framework, so the link opens the framework's main page.
+  per framework so the link opens the framework's main page.
 - Some IDs have no link when Fortis's data has no entry for them (e.g. PCI DSS Req8.2).
 - Everything is checked locally; nothing is sent anywhere.
 
@@ -122,13 +122,13 @@ in enhancement 1 plus normal variation between runs, not because of the checker.
 `desktop/app.py` sent link clicks to `/open-external`, but the server route is
 `/api/open-external`. The Git history shows both were added in the same commit
 (`c3131f0`, 21 Sep), and the report-download links added four days later (`c1b0c2d`)
-use the correct path, so this looks like an oversight rather than a design choice.
+use the correct path so this looks like an oversight rather than a design choice.
 
 **Problem 2, any website could read Fortis's data:** Fortis runs a local server on
 `127.0.0.1:8757` (other computers can't reach it). But `core/main.py` allowed CORS from
-any origin (`allow_origins=["*"]`), so while Fortis was running, any website open in
+any origin (`allow_origins=["*"]`) so while Fortis was running, any website open in
 the user's browser could in principle read and change its data (engagements, chat
-history, uploads). Fortis's own UI is served from the same server, so it doesn't need
+history, uploads). Fortis's own UI is served from the same server so it doesn't need
 CORS at all. I confirmed it with:
 `curl -H "Origin: https://example.com" http://127.0.0.1:8757/engagements`, which
 returned `access-control-allow-origin: *` (`41-cors-wildcard-before.png`).
@@ -137,7 +137,7 @@ protection for local addresses), but the impact is high for a tool that holds
 confidential client data.
 
 **Problem 3, text couldn't be selected:** pywebview disables text selection unless
-`text_select=True` is passed to `create_window()`, so users couldn't copy findings.
+`text_select=True` is passed to `create_window()` so users couldn't copy findings.
 
 **Changes:**
 - Removed the wildcard CORS (`core/main.py`).
@@ -145,7 +145,7 @@ confidential client data.
   or from an uploaded document, I didn't just fix the path: `/api/open-external` now
   only opens https links to the official framework sites listed in Fortis's own data,
   plus its own report downloads (`server/app.py`). Before, it opened any http(s) URL.
-  Exact host names are used, so look-alike domains are refused.
+  Exact host names are used so look-alike domains are refused.
 - Enabled text selection (`desktop/app.py`), with a fallback for older pywebview.
   This one is a usability choice, not a security fix.
 - 14 new tests (`test_security_fixes.py`): untrusted sites, look-alike domains
@@ -163,7 +163,7 @@ confidential client data.
 ## 5. Self-check workflow (Innovation: autonomous check -> fix -> re-check loop)
 
 **Problem:** the answer health check and the reference checker only *flag* problems.
-A4 was cut off on every run, so findings near the end (hard-coded credentials, debug
+A4 was cut off on every run so findings near the end (hard-coded credentials, debug
 mode) were never reached, and answers kept using real IDs with the wrong topic, e.g.
 "(A03:2025 Injection)" for SQL injection.
 
@@ -171,12 +171,12 @@ mode) were never reached, and answers kept using real IDs with the wrong topic, 
 without the user asking:
 1. **Auto-continue:** if the answer was cut off, Fortis asks the model to continue from
    where it stopped (once). The continuation keeps the question and its context but drops
-   older chat history, so it still fits in the 8,192-token context. If it is still cut off,
+   older chat history so it still fits in the 8,192-token context. If it is still cut off,
    the normal warning is shown.
 2. **Reference repair:** for each reference the checker flagged, Fortis takes the sentence
    it was used in, finds candidate entries from its own data that match that sentence, and
    asks the model to pick one (or NONE). A pick is only shown if it was one of the offered
-   candidates, so the model can't invent a new ID. Shown as "Suggested corrections".
+   candidates so the model can't invent a new ID. Shown as "Suggested corrections".
 
 Can be switched off with `SELF_CHECK=0`. 8 new tests (continuation, the one-continuation
 limit, dropping old history, a made-up pick being rejected, no repair call when references
@@ -187,7 +187,7 @@ about 1 s to first word, 13 s in total (including the continuation and the repai
 
 - **Auto-continue worked:** the first answer was cut off mid-sentence in item 3 and was
   continued automatically (the join is visible: "...In the 2021 OWASP Top * Framework
-  Reference:"). The continuation was also cut off (at item 9), so the warning was shown,
+  Reference:"). The continuation was also cut off (at item 9) so the warning was shown,
   as designed.
 - **Coverage went up because more of the answer was reached:**
 
@@ -214,7 +214,7 @@ about 1 s to first word, 13 s in total (including the continuation and the repai
 - NIST SI-7 called "(System and Information Integrity)" and linked to key management:
   that is the family name, not SI-7's title, and key management is SC-12. The loose title
   matching let it pass.
-- Fix quality isn't checked: the path-traversal fix never resolves the path, so `../`
+- Fix quality isn't checked: the path-traversal fix never resolves the path so `../`
   still gets past its `startswith` check, and the SSRF fix now blocks all host names.
 
 **Design decisions and limits:**
@@ -256,7 +256,7 @@ text file for checking by hand. 8 new tests.
   matched quoted code. After fixing it the harness gave 71%, within half a point of mine.
 - I checked all 18 answers of the first full run by hand (`reference-checker-iteration.md`).
   The keyword rules are **conservative**: they missed SQL injection when an answer didn't
-  name the functions, so A4 "on" was 83% by hand vs 76% by the harness, never the other
+  name the functions so A4 "on" was 83% by hand vs 76% by the harness, never the other
   way round. A3 agreed exactly.
 - Checking by hand also found bugs in the harness and the checker. Those led to the
   cycles in section 7.
@@ -287,7 +287,7 @@ I used the harness answers to improve my own Stage 3 code, in two cycles
 The self-check model also picked the wrong 2025 ID for OWASP 2021 references (2 of 2).
 
 I fixed all of these; OWASP 2021→2025 now uses the official mapping instead of the model.
-`evaluation/rescore_answers.py` re-checks the **same saved answers** with the new checker,
+`evaluation/rescore_answers.py` re-checks the **same saved answers** with the new checker
 so only the checker change is measured:
 
 | Citation accuracy | Before | After |
@@ -297,7 +297,7 @@ so only the checker change is measured:
 
 **Cycle 2 (26 Dec).** A new run checked the suggested corrections: **7 of 11 right (64%)**,
 vs 8 of 13 (62%) before. The fixed OWASP mapping was right 3 of 4 times (the miss was a
-bold-title parsing bug, now fixed). The model's own picks stayed at 4 of 7, because in all
+bold-title parsing bug, now fixed). The model's own picks stayed at 4 of 7 because in all
 its wrong picks it chose the entry matching the answer's wrong **title**, not the finding.
 
 **Why I stopped here:** the remaining errors are about meaning (does this control fit this
@@ -320,7 +320,7 @@ right. Tests C1–C4 ask Fortis for:
 The answer key and reasons are in `evaluation/dataset/README.md`.
 
 **It found bugs the sample files never could** (`dataset-results.md`):
-1. **"…evidence from the report" started a Word report export** instead of answering,
+1. **"…evidence from the report" started a Word report export** instead of answering
    because the report detector fired on "give" + "report" anywhere in the message. Fixed in
    `core/report_intent.py` and the UI.
 2. **T1189 Drive-by Compromise was missing** from Fortis's ATT&CK data, and the self-check
@@ -332,7 +332,7 @@ The answer key and reasons are in `evaluation/dataset/README.md`.
 
 **Other results checked by hand:**
 - **C3:** no run invented a family for the second payload; **1 of 6 runs overclaimed**
-  ("definitely succeeded"). The keyword rules missed that, so I added an overclaim rule.
+  ("definitely succeeded"). The keyword rules missed that so I added an overclaim rule.
 - **Invented CVEs:** 4 of 12 C1/C2 answers named a CVE, although the report names none.
   Nothing in Fortis checks CVEs; the harness now counts this as a wrong claim.
 
@@ -343,7 +343,7 @@ The answer key and reasons are in `evaluation/dataset/README.md`.
 **Problem:** after adding T1189, the C1 re-run gave **exactly the same scores**. A small
 script (`docs/evaluation/retrieval-check-c1.py`) showed why: framework entries were chosen
 by searching with the **question alone**. For C1 that returned 4 ATT&CK **tactics** and no
-techniques, so the model never saw any technique and answered from memory. For A4 it
+techniques so the model never saw any technique and answered from memory. For A4 it
 returned T1203, A.8.8, T1053 and TA0002, which are exactly the references every A4 answer
 cited, even for SQL injection. So the uploaded file never influenced which framework
 entries the model saw.
@@ -392,7 +392,7 @@ and one answer still invents a CVE.
 **Trade-offs:** about 0.2 s more before the first word, up to 8 framework entries in the
 prompt instead of 4, and some loosely related entries are included too.
 
-**Variation:** the "off" scores changed between runs although the off path didn't, because
+**Variation:** the "off" scores changed between runs although the off path didn't because
 the order the tests run in changes the model's random choices. Off vs on within one run is
 fair, but small differences (A3, C4) aren't meaningful with 3 runs.
 
@@ -416,11 +416,11 @@ where packages I'd installed for other reasons could hide a missing dependency.
 each push and pull request, on a fresh Linux machine with Python 3.13 (the same version
 as my laptop and the lab PC). It installs `requirements-ci.txt`, which leaves out the
 model packages (llama-cpp-python, sentence-transformers/torch, pywebview). The tests
-never load a model, so the run takes about a minute instead of downloading several GB.
+never load a model so the run takes about a minute instead of downloading several GB.
 
 **Before pushing, I tested it in a fresh environment.** Forcing the stub engine
 (`FORTIS_LLM_BACKEND=stub`) made 10 report tests fail with `409`, the same report gate as
-troubleshooting entry 4. `conftest.py` already sets up test mode, so the workflow doesn't
+troubleshooting entry 4. `conftest.py` already sets up test mode so the workflow doesn't
 set that variable, and a comment explains why. Without it, all 348 passed.
 
 **Security choices:** the workflow can only read the code (`permissions: contents: read`)
@@ -431,7 +431,7 @@ to an exact commit would be stricter, but harder to keep up to date.
 Every commit now shows a ✅ or ❌.
 
 **Limits:** CI checks the code, not the model's answers. The harness (section 6) still
-needs the lab GPU, so it isn't part of CI.
+needs the lab GPU so it isn't part of CI.
 
 ## 12. CVE enrichment and grounding (Security: CVE enrichment)
 
@@ -446,7 +446,7 @@ Office** flaw.
 - **A local copy of the full NVD:** complete, but very large and needs regular updating.
 - **A local copy of CISA's Known Exploited Vulnerabilities (KEV) list:** small (1,867 CVEs,
   about 460 KB), official, and focused on the CVEs that matter most in incident response.
-  It doesn't list every CVE, so "not in the list" doesn't prove an ID is made up. **Chosen.**
+  It doesn't list every CVE so "not in the list" doesn't prove an ID is made up. **Chosen.**
 
 **Change:**
 - `scripts/update_kev.py` (new) turns a KEV file downloaded by hand into Fortis's copy,
@@ -459,7 +459,7 @@ Office** flaw.
      wrong title.
   2. **Grounding:** the chat passes the text the model was given (the question and the
      document excerpts, not earlier answers). A CVE that isn't in that text is marked
-     "Not in your documents: it comes from the model's own knowledge, so check it".
+     "Not in your documents: it comes from the model's own knowledge so check it".
 - CVEs are not sent to the self-check repair. Fortis's list can't offer the right CVE, and
   a guessed CVE would be worse than a flagged one.
 - 10 new tests, using the real KEV copy and the CVEs from my answers.
@@ -473,16 +473,16 @@ Office** flaw.
 | CVEs the model invented (the report names none) | 7, in 5 of 24 answers (C1, C2 and C4) |
 | Marked "not in your documents" | **7 of 7** |
 | Wrongly marked as from the documents | 0 |
-| Found in KEV (enriched) | 1 (CVE-2017-11882, shown as **Microsoft Office**, so the Flash mismatch is visible) |
+| Found in KEV (enriched) | 1 (CVE-2017-11882, shown as **Microsoft Office** so the Flash mismatch is visible) |
 | Not in KEV ("can't be checked here") | 6 |
 
 **Limits:**
-- KEV lists only known-exploited CVEs, so most CVEs can only be marked "can't be checked here".
+- KEV lists only known-exploited CVEs so most CVEs can only be marked "can't be checked here".
 - The mismatch is flagged only when the answer *describes* the CVE. Here the answer said
-  "the likely candidate", so the reader has to notice "Microsoft Office" for themselves. I
-  decided against guessing the product from the surrounding sentence, because that's the
+  "the likely candidate" so the reader has to notice "Microsoft Office" for themselves. I
+  decided against guessing the product from the surrounding sentence because that's the
   meaning problem from section 7 again.
-- The copy goes out of date until it's updated by hand. The version is recorded, so this
+- The copy goes out of date until it's updated by hand. The version is recorded so this
   is visible.
 - Grounding was only tested where the answers' CVEs were *not* in the documents (my report
   names none). The "in the documents" case is covered by unit tests only.

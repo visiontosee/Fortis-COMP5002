@@ -23,7 +23,7 @@ from the AI chat. Anything I couldn't confirm is marked.
 
 **What the AI did:**
 - Helped me turn the brief into a weekly plan. 
-- Explained the prerequisites. My laptop has no NVIDIA GPU (AMD integrated graphics), so
+- Explained the prerequisites. My laptop has no NVIDIA GPU (AMD integrated graphics) so
   Fortis runs on the CPU, and the 2B model tier fits my 16 GB of RAM.
 - When `setup.ps1` crashed at line 76, explained the cause: with
   `$ErrorActionPreference = "Stop"`, Windows PowerShell 5.1 treats pip's harmless
@@ -43,7 +43,7 @@ picker when Fortis opened.
 **What the AI did:**
 - When my first fix didn't work, suggested wrapping **all 6** pip calls in
   `Invoke-Native`, not just the one that failed.
-- Explained why the report tests failed on a fresh install (no model yet, so the stub gate
+- Explained why the report tests failed on a fresh install (no model yet so the stub gate
   returns 409), and suggested the `conftest.py` fixture so they don't depend on a model.
 - Helped work out why a single test passed on its own but failed in the full run: a test
   leaves a fake model file in `%APPDATA%`. Suggested adding `FORTIS_MODELS_DIR` to the
@@ -130,7 +130,7 @@ my lecturer arranged remote access.
 **What I did:**
 - Ran every step on the lab PC, tested fixes in a separate test venv first, and kept build
   logs (`495e50a`, `fc77d41`; lab entries L1–L6).
-- Noticed that my first benchmark wrongly showed the GPU as slower, because it included
+- Noticed that my first benchmark wrongly showed the GPU as slower because it included
   start-up time, and redid it fairly (GPU about 183 tokens/s vs CPU 17.7, about 10×).
 - Organised the lab evidence (`f128a98`).
 
@@ -176,7 +176,7 @@ whether my changes were safe.
 
 **What I did:**
 - Found the link and text-selection problems while using the app.
-- Asked whether the fixes had security measures, because I didn't want to make Fortis
+- Asked whether the fixes had security measures because I didn't want to make Fortis
   easier to attack.
 - Ran the `curl` check before and after, including other origins I chose
   (`41-cors-wildcard-before.png`, `42-cors-wildcard-after.png`).
@@ -185,7 +185,7 @@ whether my changes were safe.
 
 ### 23–24 Dec: evaluation harness and first checker cycle
 
-**What I asked for:** a way to test Fortis automatically and repeatably, because the
+**What I asked for:** a way to test Fortis automatically and repeatably because the
 brief's Table 9 lists an evaluation harness, and my results so far were single manual runs.
 
 **What the AI did:**
@@ -210,7 +210,7 @@ brief's Table 9 lists an evaluation harness, and my results so far were single m
 ### 26 Dec (morning): second checker cycle and original dataset
 
 **What I asked for:**
-- A second test → fix → re-test cycle, because I didn't want the engineering to be a
+- A second test → fix → re-test cycle because I didn't want the engineering to be a
   one-off test.
 - An original dataset for Table 9.
 
@@ -309,7 +309,7 @@ two main results.
 
 - Every number in my docs comes from a test, harness run or check I ran, on my
   laptop or the lab PC.
-- I saved evidence **before** fixing things (setup logs, screenshots), so before/after
+- I saved evidence **before** fixing things (setup logs, screenshots) so before/after
   comparisons are real.
 - I checked framework references against the official sources and Fortis's own data, not
   just the AI's word.

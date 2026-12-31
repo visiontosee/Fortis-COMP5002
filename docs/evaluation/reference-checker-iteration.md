@@ -9,7 +9,7 @@ records the fixes and the re-test.
 
 | # | Problem | Example (harness answer) | Effect |
 |---|---|---|---|
-| 1 | A sentence after an ID was read as its title | `A.8.8: The presence of these vulnerabilities indicates…` (A4 on, run 2) | False "wrong title" flags, so citation accuracy was too low |
+| 1 | A sentence after an ID was read as its title | `A.8.8: The presence of these vulnerabilities indicates…` (A4 on, run 2) | False "wrong title" flags so citation accuracy was too low |
 | 2 | HIPAA sub-paragraphs were read as the title | `164.308(a)(2)(ii)` was reported as being called "ii" (A3 on, runs 1 and 3) | Confusing flag text |
 | 3 | The self-check model picked wrong 2025 IDs for OWASP 2021 references | `A01:2021` became A02:2025 and `A02:2021` became A02:2025 (A4 on, run 2) | 2 of 2 wrong suggestions |
 | 4 | Bare OWASP IDs (`A02`) were always treated as 2025, even in answers that said they used 2021 | B1 off, run 3; summary table in A4 on, run 3 | References wrongly counted as **verified** |
@@ -27,7 +27,7 @@ All the fixes are in `core/reference_checker.py` and `core/self_check.py`:
   "you/must/should", or is longer than 15 words.
 - **HIPAA:** `(ii)(A)` and similar parts are now read as part of the reference.
 - **OWASP 2021 → 2025 uses a fixed mapping instead of the model.** The answer's own
-  title is used first, because the number is sometimes wrong too ("A02:2021 Broken
+  title is used first because the number is sometimes wrong too ("A02:2021 Broken
   Access Control"). Otherwise the official 2021 → 2025 mapping is used. If the title
   matches neither edition (e.g. "A06:2021 Broken Authentication"), no replacement is
   suggested. These suggestions no longer call the model.
@@ -64,7 +64,7 @@ both A3 (+19 → +38 points) and B1 (+58 → +66 points).
 Ignoring descriptions removed 6 false alarms but also lost 1 real catch. In
 A3 on, run 3, `164.308(a)(2)(ii)` is used for unique user IDs, which belongs under
 164.312(a)(2)(i). It used to be flagged only by accident (the "ii" bug). It now
-counts as verified, because the ID is real and no title was given.
+counts as verified because the ID is real and no title was given.
 
 The checker checks **IDs and titles, not whether a control fits the finding**. That
 is still a limitation (see also "A.8.1 → A.5.1", where the suggestion matched the
@@ -73,7 +73,7 @@ wrong title rather than the finding).
 ## 5. Next test
 
 The self-check suggestions need a new harness run on the lab PC (GPU). The set of
-flagged references has changed, so the model now gets different repair questions:
+flagged references has changed so the model now gets different repair questions:
 
 ```
 .venv\Scripts\python.exe -m evaluation.harness --tests A3 A4 --runs 3
@@ -95,7 +95,7 @@ I marked every suggested correction right or wrong:
 
 **What this showed**
 - The fixed OWASP mapping worked, apart from one miss caused by a **parsing bug**:
-  a bold title (`**A06:2021 Broken Access Control**`) wasn't read, so the number
+  a bold title (`**A06:2021 Broken Access Control**`) wasn't read so the number
   mapping was used instead.
 - One more description was flagged as a wrong title: "A.8.8: Technical
   vulnerabilities **include** exposed credentials".
@@ -114,7 +114,7 @@ I marked every suggested correction right or wrong:
 
 **Fixes:** bold OWASP titles are now read, and "include/allows/leaves" mark a
 description. There are 2 regression tests (**329 tests**). Re-checking the 24 Dec
-answers gives exactly the same table as before, so there is no regression. In the
+answers gives exactly the same table as before so there is no regression. In the
 26 Dec answers, the A06:2021 reference now maps to A01:2025, as its title says, and
 the A.8.8 false alarm is gone.
 

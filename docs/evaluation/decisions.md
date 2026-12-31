@@ -28,13 +28,13 @@ rather than restarting.
 
 **Downsides / risks:**
 - More setup time. The lab PC took a whole session to get the GPU working.
-- I can only use the lab PC remotely and it isn't my machine, so I can't install
+- I can only use the lab PC remotely and it isn't my machine so I can't install
   things that need admin rights.
 - Results from the two machines aren't directly comparable unless I keep the
-  model, settings and questions the same, so I need to be careful in my method.
-- The GPU fix needs a custom build, so a normal user following Fortis's setup
+  model, settings and questions the same so I need to be careful in my method.
+- The GPU fix needs a custom build so a normal user following Fortis's setup
   would not get it. That limits how general my lab results are.
 
 **How I'll manage the downsides:** use the same questions and scoring on both
 machines, record the model for every run (from the engine log), and run the 2B on
-the lab PC too, so I can separate the effect of the hardware from the model.
+the lab PC too so I can separate the effect of the hardware from the model.

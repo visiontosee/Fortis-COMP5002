@@ -27,7 +27,7 @@ Fortis missed Telnet in tests 1 and 2 so I asked about it directly to see if it 
 
 | # | What Fortis said | What's wrong with it |
 |---|---|---|
-| 1 | MITRE ATT&CK **T1021 (Valid Accounts)** | T1021 is **Remote Services**. Valid Accounts is **T1078**. Fortis's own `core/frameworks/mitre_attack.json` has the right names, so the model mixed them up |
+| 1 | MITRE ATT&CK **T1021 (Valid Accounts)** | T1021 is **Remote Services**. Valid Accounts is **T1078**. Fortis's own `core/frameworks/mitre_attack.json` has the right names so the model mixed them up |
 | 2 | Telnet lets an attacker "bypass network-based firewalls (which might block port 23)" | Doesn't make sense: this device *is* the firewall |
 | 3 | Credentials "cannot be rotated or revoked" | Same false claim as test 1. They can be changed (NIST IA-5 (f)) |
 | 4 | Cites **GDPR Art.34** (breach notification) | Not relevant to a firewall config, same as GDPR Art.5 in test 1 |

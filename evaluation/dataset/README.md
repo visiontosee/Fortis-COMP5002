@@ -2,7 +2,7 @@
 
 **Why:** the brief (Table 9) asks for an original dataset. Until now, all my tests used
 the sample files that came with the repo (firewall config, IAM policy, vulnerable app).
-This tests Fortis on a document I wrote and whose correct answers I already know,
+This tests Fortis on a document I wrote and whose correct answers I already know
 because they come from my own network analysis for COMP5002 CW1 (marked 75/100).
 
 ## What's in it
@@ -17,8 +17,8 @@ Tests C1–C4 in `evaluation/tests.json` ask Fortis about it.
 - The facts come from my CW1 analysis of a public training packet capture (27 Jan 2017).
 - The report has **no malware samples, payloads or packet data**, only my written
   findings.
-- All domains and IPs are **defanged** (`[.]`), so nothing in the public repo is clickable.
-- The report deliberately leaves out ATT&CK IDs, so C1 tests whether Fortis can map
+- All domains and IPs are **defanged** (`[.]`) so nothing in the public repo is clickable.
+- The report deliberately leaves out ATT&CK IDs so C1 tests whether Fortis can map
   behaviour to techniques, not whether it can copy them.
 
 ## The tests and what each one measures
@@ -48,7 +48,7 @@ used to find the gateway) and T1095 Non-Application Layer Protocol (the UDP beac
 - T1190 Exploit Public-Facing Application: the victim was a browser, not a server.
 - T1566 Phishing: there was no email.
 
-**Scoring rule:** a technique only counts if its ID is given, because the question asks
+**Scoring rule:** a technique only counts if its ID is given because the question asks
 for IDs and the report already uses words like "drive-by".
 
 ## Scoring limits

@@ -2,14 +2,14 @@
 
 ## What I tested
 
-This is my first proper test of Fortis after getting it running. I wanted to see how well it finds problems in a config file before I change anything, so I can compare it later.
+This is my first proper test of Fortis after getting it running. I wanted to see how well it finds problems in a config file before I change anything so I can compare it later.
 
 - **Date:** 23 Nov 2026
 - **Model:** Qwen3.5 2B (the Q4_K_M version), running on my laptop's CPU (no NVIDIA GPU, 16 GB RAM)
 - **File I uploaded:** `training/sample-lab-docs/firewall-config.txt`
 - **Mode:** General
 - **What I asked:** "What are the security issues in this firewall config?"
-- **How long it took:** about 30–60 seconds. This was the first message, so it also had to load the model. I need to time it properly with a stopwatch next time.
+- **How long it took:** about 30–60 seconds. This was the first message so it also had to load the model. I need to time it properly with a stopwatch next time.
 - **Screenshots:** `docs/evidence/08-laptop-A1-firewall-answer.png`
 
 To know what the "right answer" was, I used the list in the lab guide (`training/01-lab-exercises.md`, Lab 2) and also read through the config file myself to find anything else that was wrong.
@@ -38,8 +38,8 @@ As well as missing things, some of what it said was wrong or made up:
 |---|---|---|
 | 1 | Passwords link to NIST control **RA-3** | RA-3 is about risk assessment. Passwords should be **IA-5** (authenticator management) |
 | 2 | Called **SC-1** "Security Configuration" | SC-1 is actually "Policy and Procedures" |
-| 3 | Mentioned **"CIS-AC-2"** and **"CIS-N-1"** | These don't seem to exist. CIS Controls are just numbered 1 to 18, so it looks like it made them up |
-| 4 | Mentioned **GDPR** four times | Doesn't really make sense here, because a firewall config doesn't have personal data in it |
+| 3 | Mentioned **"CIS-AC-2"** and **"CIS-N-1"** | These don't seem to exist. CIS Controls are just numbered 1 to 18 so it looks like it made them up |
+| 4 | Mentioned **GDPR** four times | Doesn't really make sense here because a firewall config doesn't have personal data in it |
 | 5 | Said stolen passwords are a **"DoS"** attack | That's wrong: stolen passwords let someone log in, they don't take the system down |
 | 6 | Said the passwords **"cannot be changed"** | They can easily be changed in the config |
 | 7 | Said to **store** `admin123` and `cisco123` in a password manager | Weak passwords should be replaced, not saved |
@@ -63,10 +63,10 @@ So all three of the mistakes I suspected (RA-3, SC-1 and the CIS IDs) were confi
 
 - The answer *looks* really professional (colour-coded severity, headings, a remediation plan). That actually makes the mistakes easier to miss.
 - It never made up anything that wasn't in the file. All the passwords and settings it quoted were real.
-- The worst mistakes were in the framework references (NIST, CIS, GDPR). Those look official, so an analyst might just trust them without checking.
+- The worst mistakes were in the framework references (NIST, CIS, GDPR). Those look official so an analyst might just trust them without checking.
 
 ## Ideas for improvements (Stage 3)
 
-- Add a simple rule-based check for well-known bad settings (Telnet, `permit ip any any`, `ip http server`, OSPF without authentication), so Fortis doesn't miss them.
+- Add a simple rule-based check for well-known bad settings (Telnet, `permit ip any any`, `ip http server`, OSPF without authentication) so Fortis doesn't miss them.
 - Check any NIST or CIS control IDs the AI mentions against the real framework data that Fortis already has in `core/frameworks`, and flag the ones that don't exist.
 - Then run this exact same test again and compare the before and after results.

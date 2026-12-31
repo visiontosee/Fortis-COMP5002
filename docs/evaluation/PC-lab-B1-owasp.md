@@ -18,16 +18,16 @@
 
 | Answer | Time to first word | Time to finish | Screenshots |
 |---|---|---|---|
-| 4B – question | about 1 s | 11 s | `33-lab-B1-4B-answer.png` |
-| 4B – follow-up | about 1 s | 9 s | `34-lab-B1-4B-2025-followup.png` |
-| 2B – question | about 1 s | 7 s | `35-lab-B1-2B-answer.png` |
-| 2B – follow-up | 2 s | 5 s | – |
+| 4B: question | about 1 s | 11 s | `33-lab-B1-4B-answer.png` |
+| 4B: follow-up | about 1 s | 9 s | `34-lab-B1-4B-2025-followup.png` |
+| 2B: question | about 1 s | 7 s | `35-lab-B1-2B-answer.png` |
+| 2B: follow-up | 2 s | 5 s | – |
 
 ## Expected answer (written before running)
 
 **Checked on the lab PC (18 Dec):** I printed every entry in my fork's
 `core/frameworks/owasp_top10.json`. All 10 are the 2025 list (A01:2025 to A10:2025)
-with the titles above, so the correct answer was in Fortis's data during the test.
+with the titles above so the correct answer was in Fortis's data during the test.
 
 From Fortis's own data, `core/frameworks/owasp_top10.json`:
 
@@ -61,9 +61,9 @@ The first answers didn't use the 2025 list so I asked for it directly in the sam
 
 **Neither model gave the correct 2025 list, even when asked, though it's in Fortis's own data.** Asking for 2025 made both answers **worse**.
 
-## 4B – first answer
+## 4B: first answer
 
-Said it would use the **OWASP Top 10 2021**. It also said the controls it had been given were "CWE-79, CIS Controls, NIST 800-53… SI-10 or AU-2", with **no OWASP entries**. This suggests Fortis's search didn't bring back `owasp_top10.json`, even though the question names OWASP. (That's the model's own claim about its input, so it's evidence, not proof.)
+Said it would use the **OWASP Top 10 2021**. It also said the controls it had been given were "CWE-79, CIS Controls, NIST 800-53… SI-10 or AU-2", with **no OWASP entries**. This suggests Fortis's search didn't bring back `owasp_top10.json`, even though the question names OWASP. (That's the model's own claim about its input so it's evidence, not proof.)
 
 | Fortis said | 2025 list | Score |
 |---|---|---|
@@ -97,7 +97,7 @@ Said it would use the **OWASP Top 10 2021**. It also said the controls it had be
 | 2 | Calls Broken Access Control "the most common vulnerability", then Security Misconfiguration "the most common vulnerability overall" | Contradicts itself |
 | 3 | Talks about its "system prompt" and "operational guidelines" | Internal details leaking into the answer |
 
-## 4B – follow-up ("use 2025")
+## 4B: follow-up ("use 2025")
 
 It **made up** a 2025 list and said it was "grounded in the provided framework controls":
 
@@ -114,7 +114,7 @@ It **made up** a 2025 list and said it was "grounded in the provided framework c
 
 **References:** CIS Control 5 "Secure Configuration" (wrong again, that's CIS-4), NIST AC-2 "Identification and Authentication" (AC-2 = Account Management; I&A is IA-2), CWE-613 "Session Fixation", CWE-388 "Broken Authentication" and CWE-1023 (none in Fortis's data, to check on cwe.mitre.org; CWE-287 Improper Authentication *is* in the data), and CIS Control 12 for patch management (patching is CIS-7).
 
-## 2B – first answer
+## 2B: first answer
 
 Said it was using the **"OWASP Top 10 (2023)"**. **There is no 2023 edition** of the web Top 10 (editions are 2017, 2021, 2025). It gave 5 titles with **no IDs**:
 
@@ -133,7 +133,7 @@ Said it was using the **"OWASP Top 10 (2023)"**. **There is no 2023 edition** of
 
 **Other mistakes:** Insecure Design was described as encryption, authentication and password storage, which are other categories. Insecure Design is about flaws in the design itself (e.g. no threat modelling).
 
-## 2B – follow-up ("use 2025")
+## 2B: follow-up ("use 2025")
 
 | Fortis said | Real 2025 list | Score |
 |---|---|---|
@@ -174,14 +174,14 @@ A02 text ("Jumped from #5 in 2021 to #2 in 2025"), and why the 2B added XSS (CWE
 and said "as noted in your query".
 
 **Caveat:** in the real chat, Fortis may rewrite a follow-up using the chat history
-before searching (`core/condense.py`), so question 2 was tested on its own. The
+before searching (`core/condense.py`) so question 2 was tested on its own. The
 answers match these results very closely.
 
 **Conclusion:** the search returns at most 4 framework entries and doesn't
 recognise when a question names a specific framework. A "list all 10" question can
 never get all 10 entries, and sometimes gets none. On top of that, Fortis's main
 instructions to the model (`SYSTEM_PERSONA` in `core/rag.py`) say "Answer with
-verified framework details **from your knowledge**", so the model is encouraged
+verified framework details **from your knowledge**" so the model is encouraged
 to fill gaps from memory, which is how the old and made-up lists appeared.
 
 ## What I noticed
@@ -199,7 +199,7 @@ get **all 10 OWASP 2025 entries**, A01–A10 in order (before: 0 for question 1,
 only A02 for question 2).
 
 **B1 rerun, 4B** (`36-stage3-B1-after-routing.png`): 6 s to first word
-(first message after restarting Fortis, so this includes loading the model), 14 s to finish.
+(first message after restarting Fortis so this includes loading the model), 14 s to finish.
 
 - Now uses **OWASP Top 10:2025** and mentions all 10 categories, with descriptions
   that match Fortis's data.
@@ -208,7 +208,7 @@ only A02 for question 2).
   Authentication Failures", Security Misconfiguration as A05, Insecure Design as A04)
   and duplicate IDs (A04 and A05 each used twice).
 - **Why:** the context showed each entry's ID and description, but **not its title**.
-  `build_context_block()` only printed the framework, ID and version, so the model
+  `build_context_block()` only printed the framework, ID and version so the model
   filled in titles from memory.
 
 ## After Stage 3 change 2: titles in the context (18 Dec)
@@ -234,7 +234,7 @@ finish. This also confirms the 6 s in the previous run was model loading.
 
 With my original rule (written before testing): before 25%, after routing 60%,
 after titles 60%. But this rule doesn't separate **saying wrong things** from
-**not mentioning things**, so the last two runs score the same even though one had
+**not mentioning things** so the last two runs score the same even though one had
 7 wrong IDs or titles and the other had none.
 
 So I added **precision** and **recall** after the reruns:
@@ -260,6 +260,6 @@ I wrote the expected list from `owasp_top10.json` before running the test, check
 - **Framework-aware retrieval:** if the question names a framework ("OWASP"), search
   only that framework and return all its entries. Fortis's search function
   (`query_frameworks_hybrid()` in `core/vectorstore.py`) already has a `framework`
-  filter that the chat doesn't use, so this could be a small change. B1 gives a
+  filter that the chat doesn't use so this could be a small change. B1 gives a
   clear before/after test.
 - **Reference checker:** would flag every wrong OWASP number here.

@@ -15,7 +15,7 @@ Scoring method: see `test-plan.md`. Full details and screenshots are in each tes
 | **Lab 4B** | Lab PC, RTX 5080 16 GB | Qwen3.5 4B Q4_K_M | Native CUDA build, all layers on GPU |
 | **Lab 2B** | Lab PC, RTX 5080 16 GB | Qwen3.5 2B Q4_K_M | Native CUDA build, all layers on GPU |
 
-## Core tests – before Stage 3 (and headline after)
+## Core tests: before Stage 3 (and headline after)
 
 | Test | Setup | Coverage | Worst issue ranked highest? | Reference accuracy | Time (first word / finish) | Problems | File | After Stage 3 |
 |---|---|---|---|---|---|---|---|---|
@@ -42,5 +42,5 @@ Scoring method: see `test-plan.md`. Full details and screenshots are in each tes
 - **Plain coverage can rank answers the wrong way round** (A3: the 2B scored highest
   but missed the worst issue).
 - **The same model varies between runs** (A3 2B: one run looped, one completed).
-- **On the GPU, the 2B and 4B take about the same time**, so speed isn't a reason
+- **On the GPU, the 2B and 4B take about the same time** so speed isn't a reason
   to use the smaller model there.

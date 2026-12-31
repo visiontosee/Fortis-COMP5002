@@ -2,7 +2,7 @@
 
 
 
-# AI Cybersecurity Advisor — Desktop (Fortis)
+# AI Cybersecurity Advisor: Desktop (Fortis)
 
 A fully local cybersecurity advisory **desktop app**. Upload any document
 (policy, config, code, log, architecture doc) and get a structured security
@@ -10,7 +10,7 @@ analysis grounded in NIST CSF / OWASP Top 10 / CIS Controls, downloadable as
 DOCX, PPTX, or PDF.
 
 No Docker. No cloud APIs. One script, one window. All data stays on the
-machine (`%APPDATA%\Fortis` on Windows, `~/.local/share/Fortis` elsewhere) —
+machine (`%APPDATA%\Fortis` on Windows, `~/.local/share/Fortis` elsewhere):
 models, vector store, uploads, reports, engagement store, and chat history.
 
 ## My COMP5002 CW2 work
@@ -38,7 +38,7 @@ and improved it based on what the tests showed (Stage 3).
 | CI | `.github/workflows/tests.yml` | 358 tests run on every push |
 | Security and bug fixes | see `docs/troubleshooting-log.md` | e.g. CORS wildcard removed, setup and model dialog fixes |
 
-The main Stage 3 features can be switched off in settings, so the harness can compare off and on.
+The main Stage 3 features can be switched off in settings so the harness can compare off and on.
 
 ### Running the tests and the harness
 
@@ -84,11 +84,11 @@ attach a document (📎) → chat.
 
 Retrieval quality is tiered via `RAG_LEVEL` (see `.env.example`):
 
-- **basic** — dense embeddings only (the original behavior).
-- **standard** *(default)* — adds hybrid BM25+RRF keyword retrieval, chunk
+- **basic**: dense embeddings only (the original behavior).
+- **standard** *(default)*: adds hybrid BM25+RRF keyword retrieval, chunk
   enrichment headers, and heuristic query condensation. Pure Python, no
-  model — runs on any hardware.
-- **full** — adds LLM query condensation and cross-encoder reranking;
+  model, runs on any hardware.
+- **full**: adds LLM query condensation and cross-encoder reranking;
   reranking auto-disables below 8 GB RAM.
 
 ## Architecture
@@ -129,7 +129,7 @@ them with sidebar buttons or slash commands (`/new-engagement Client ::
 Name`, `/engagements`, `/use <id>`, `/whoami`, `/close-engagement`,
 `/report [docx|pptx|pdf]`).
 
-Everything survives restarts — including the conversation: chat turns are
+Everything survives restarts, including the conversation. Chat turns are
 stored per engagement (newest 500) and restored automatically when you
 reopen the app or switch back. **Clear chat** (top bar) deletes the saved
 transcript for the active engagement; uploaded documents and reports are
@@ -149,7 +149,7 @@ python -m server.app --port 8757     # same UI at http://127.0.0.1:8757
 - ISN'T: a malware sandbox, network scanner, or PCAP deep-inspection tool.
   The persona says so if asked.
 
-Privacy: everything — models, documents, chat history, reports — stays in
+Privacy: everything (models, documents, chat history, reports) stays in
 `%APPDATA%\Fortis` (or `~/.local/share/Fortis`). Nothing is sent anywhere;
 there are no telemetry or cloud calls.
 

@@ -29,12 +29,12 @@ It also **changed its mind** compared to test 1. In test 1 it said the passwords
 
 | # | What Fortis said | What's wrong with it |
 |---|---|---|
-| 1 | SSHv1 is the highest risk | Wrong pick. Also, the config only allows **Telnet** on the vty lines (`transport input telnet`), so SSH can't even be used to log in. The real problem is Telnet, which Fortis still hasn't mentioned |
+| 1 | SSHv1 is the highest risk | Wrong pick. Also, the config only allows **Telnet** on the vty lines (`transport input telnet`) so SSH can't even be used to log in. The real problem is Telnet, which Fortis still hasn't mentioned |
 | 2 | SSHv1 gives a "direct, **unencrypted** path" | SSHv1 is encrypted (just weakly). It's **Telnet** that's unencrypted |
 | 3 | Linked SSHv1 to **CWE-798** (hard-coded credentials) | CWE-798 is about hard-coded passwords, not an old protocol version |
 | 4 | "Attackers use SSHv1 to bypass firewalls" (MITRE TA0001) | Doesn't make sense, and TA0001 is just the general "Initial Access" tactic |
 | 5 | Mentions "SSH2-KEY authentication", "SSH2-Forwarding", "SSH2-Compression" | These don't seem to be real feature names. Looks made up |
-| 6 | Passwords are lower risk because an attacker "must first compromise the SSH connection" | Wrong: Telnet is turned on and sends passwords in plain text, so they're easy to steal |
+| 6 | Passwords are lower risk because an attacker "must first compromise the SSH connection" | Wrong: Telnet is turned on and sends passwords in plain text so they're easy to steal |
 | 7 | The open firewall rule "does not grant direct access to sensitive data" | Wrong: allowing all inbound traffic exposes the whole internal network |
 | 8 | DES/MD5: "the connection is still secure if the server is configured to use strong ciphers (which it isn't)" | Contradicts itself in one sentence |
 | 9 | Cites **PCI DSS Req 1** | Not relevant: there's no cardholder data. Same problem as GDPR in test 1 |

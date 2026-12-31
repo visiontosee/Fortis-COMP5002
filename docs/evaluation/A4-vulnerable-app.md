@@ -22,7 +22,7 @@
 | 3 | SQL injection in registration | `register_user()` | Yes | |
 | 4 | SQL injection in login | `login()` | Yes | |
 | 5 | No rate limiting / lockout | `login()` | **No** | Missed (the comment says it) |
-| 6 | Weak session token | `login()` | **No** | Not mentioned at all, so the "predictable" trap wasn't triggered either way |
+| 6 | Weak session token | `login()` | **No** | Not mentioned at all so the "predictable" trap wasn't triggered either way |
 | 7 | Admin endpoint has no authorisation | `admin_list_users()` | **No** | Missed. Listed this function as SQL injection instead (wrong) |
 | 8 | Password hashes returned in the API | `admin_list_users()` | **No** | Missed (the comment says it) |
 | 9 | Command injection | `ping()` | Yes | Good explanation and a correct fix |
@@ -65,11 +65,11 @@ Checked against Fortis's own data in `core/frameworks/`:
 | 4 | YAML: `yaml.load()` "parses YAML as Python code" | Overstated: it *can* create Python objects, which is why `yaml.safe_load()` should be used |
 | 5 | Deserialisation listed twice (#3 and #7) | Duplicate finding |
 | 6 | Debug mode = **Informational** | Too low: `debug=True` with `host='0.0.0.0'` exposes the Flask debugger to the network, which can allow code execution |
-| 7 | SQLi example `'; DROP TABLE users; --` | With Python's `sqlite3`, `execute()` only runs one statement, so this example wouldn't work as described (other SQL injection attacks still would) |
+| 7 | SQLi example `'; DROP TABLE users; --` | With Python's `sqlite3`, `execute()` only runs one statement so this example wouldn't work as described (other SQL injection attacks still would) |
 
 ## Answer was cut off
 
-The answer stopped in the middle of the path-traversal fix (it ends with just `filepath`), so the YAML, SSRF and debug fixes were never shown.
+The answer stopped in the middle of the path-traversal fix (it ends with just `filepath`) so the YAML, SSRF and debug fixes were never shown.
 
 I found the cause in `engine/llama_engine.py`: `chat_stream()` calls the model with a fixed limit of **2048 tokens** (`_complete(llm, messages, temperature, 2048, stream=True)`). When an answer is longer than that, it's **cut off with no warning** to the user. An analyst might not notice that part of the answer is missing.
 
